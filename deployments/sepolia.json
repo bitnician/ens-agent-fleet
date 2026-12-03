@@ -25,7 +25,8 @@
         "name": "agent-a.agentfleet.eth",
         "resolver": "0xa829aAa1Eb17d205894254034F08B29b44D5b810",
         "identity": "0xcA11D59950EE40F7b836A4cacAF3bCf6Dfb8fd74",
-        "endpointKey": "0xCbd735bC573e806D172fF0D7B0Ceac410D89818D"
+        "endpointKey": "0xCbd735bC573e806D172fF0D7B0Ceac410D89818D",
+        "subregistry": "0xBC0d00A882B934D5422c122a2cdFE52f321a2E7E"
       },
       "agent-b": {
         "name": "agent-b.agentfleet.eth",
@@ -39,6 +40,13 @@
         "identity": "0x95E99D9AdF993860b086F7bCF84dD4Ded627e80e",
         "endpointKey": "0x7dFB6ee210Df21a4AB796D80fd758fC6d7891ab7",
         "retired": true
+      },
+      "child.agent-a": {
+        "name": "child.agent-a.agentfleet.eth",
+        "resolver": "0x9A36FCDeBF73d1138Ac27bD4b7C8128b90e83f14",
+        "identity": "0xE7b7Ba72f09EDB03ab3f32DDA7c015b09CF1C768",
+        "endpointKey": "0xD7C949896912D4452fC3437D7D5DeE7f48D6fC5d",
+        "registry": "0xBC0d00A882B934D5422c122a2cdFE52f321a2E7E"
       }
     }
   }
