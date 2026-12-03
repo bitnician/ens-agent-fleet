@@ -5,9 +5,17 @@ import { dirname } from "node:path";
 import type { Hex } from "viem";
 import { type PrivateKeyAccount, privateKeyToAccount } from "viem/accounts";
 
-/** `.env` variable names for an agent's keys, e.g. AGENT_A_IDENTITY_KEY for agent-a. */
+/**
+ * `.env` variable names for an agent's keys: AGENT_A_IDENTITY_KEY for agent-a, CHILD__AGENT_A_IDENTITY_KEY for the
+ * nested child.agent-a (a dot becomes `__`, so it cannot collide with child-agent-a). gen-agent-keys still refuses
+ * names that already exist, which covers the rare remaining look-alikes (labels with `--`).
+ */
 export const agentKeyVars = (label: string) => {
-  const base = label.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+  const base = label
+    .toUpperCase()
+    .split(".")
+    .map((part) => part.replace(/[^A-Z0-9]/g, "_"))
+    .join("__");
   return { identity: `${base}_IDENTITY_KEY`, endpoint: `${base}_ENDPOINT_KEY` };
 };
 
