@@ -1,8 +1,11 @@
 // Client-side resolution of agents through the Universal Resolver, with the exact-name resolver rule.
-import { type Address, type PublicClient, zeroAddress } from "viem";
+import { type Address, type Hex, type PublicClient, zeroAddress } from "viem";
+import { namehash, normalize } from "viem/ens";
 import { universalResolverAbi } from "./abi.js";
 import { getDeployments } from "./deployments.js";
 import { dnsEncode } from "./dns.js";
+import { decodeEvmAddress } from "./erc7930.js";
+import { TEXT_KEYS } from "./roles.js";
 
 /** A name that fails a verifier rule. `reason` is shown to users as is. */
 export class AgentRejected extends Error {
@@ -29,4 +32,59 @@ export async function ownResolver(client: PublicClient, name: string, blockNumbe
   if (resolver === zeroAddress) throw new AgentRejected(`${name} has no resolver`);
   if (offset !== 0n) throw new AgentRejected(`${name} has no resolver of its own (it inherits a parent's)`);
   return resolver;
+}
+
+export type ResolvedAgent = {
+  /** Normalized name. */
+  ensName: string;
+  node: Hex;
+  resolver: Address;
+  /** `agent-endpoint[mcp]`, or null if unset. */
+  endpoint: string | null;
+  /** Decoded ERC-7930 `agent-signer`: the identity key that must sign endpoint challenges. */
+  signer: { chainId: number; address: Address };
+  context: string | null;
+  /** Extra text records asked for in `keys` (empty string when unset). */
+  records: Record<string, string>;
+  /** Every value above was read at this block. */
+  blockNumber: bigint;
+};
+
+/**
+ * Reads an agent's records through the Universal Resolver (viem's chain default, no overrides), all at one fresh
+ * block. Throws AgentRejected unless the name has its own resolver and a valid `agent-signer`.
+ */
+export async function resolveAgent(
+  client: PublicClient,
+  name: string,
+  { keys = [], blockNumber }: { keys?: string[]; blockNumber?: bigint } = {},
+): Promise<ResolvedAgent> {
+  const ensName = normalize(name);
+  // cacheTime 0: viem caches the block number for a few seconds, which could hide a fresh revocation.
+  const block = blockNumber ?? (await client.getBlockNumber({ cacheTime: 0 }));
+  const read = (key: string) => client.getEnsText({ name: ensName, key, blockNumber: block }).then((v) => v ?? "");
+  const [resolver, endpoint, signerRaw, context, ...extra] = await Promise.all([
+    ownResolver(client, ensName, block),
+    read(TEXT_KEYS.ENDPOINT_MCP),
+    read(TEXT_KEYS.SIGNER),
+    read(TEXT_KEYS.CONTEXT),
+    ...keys.map(read),
+  ]);
+  if (!signerRaw) throw new AgentRejected(`${ensName} has no agent-signer`);
+  let signer: ResolvedAgent["signer"];
+  try {
+    signer = decodeEvmAddress(signerRaw);
+  } catch (e) {
+    throw new AgentRejected(`${ensName} has a malformed agent-signer (${(e as Error).message})`);
+  }
+  return {
+    ensName,
+    node: namehash(ensName),
+    resolver,
+    endpoint: endpoint || null,
+    signer,
+    context: context || null,
+    records: Object.fromEntries(keys.map((k, i) => [k, extra[i] as string])),
+    blockNumber: block,
+  };
 }
