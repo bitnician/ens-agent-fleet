@@ -1,6 +1,6 @@
 // Client side of the endpoint proof: build a challenge locally, send it to the agent's server, check the signature.
-import { bytesToHex, type Hex } from "viem";
-import { type EndpointChallenge, MAX_TTL_SECONDS } from "./challenge.js";
+import { bytesToHex, type Hex, type PublicClient } from "viem";
+import { type EndpointChallenge, MAX_TTL_SECONDS, typedChallenge } from "./challenge.js";
 import type { ResolvedAgent } from "./resolve.js";
 
 export const nowSeconds = (): bigint => BigInt(Math.floor(Date.now() / 1000));
@@ -45,4 +45,36 @@ export function buildChallenge(
     issuedAt: now,
     expiresAt: now + ttl,
   };
+}
+
+export type ProofResult = { ok: true } | { ok: false; reason: string };
+
+/**
+ * Verifier rules 3-4 for a signature returned by the agent's server: the challenge is live and at most 300 s long, the
+ * signature is the challenge's signer's (EOA, ERC-1271 or ERC-6492, via `verifyTypedData` on `client`'s chain), and the
+ * nonce was not used before. A bad signature does not use up the nonce.
+ */
+export async function checkProof(
+  client: PublicClient,
+  challenge: EndpointChallenge,
+  signature: Hex,
+  { nonceStore, now = nowSeconds() }: { nonceStore: NonceStore; now?: bigint },
+): Promise<ProofResult> {
+  if (now < challenge.issuedAt || now >= challenge.expiresAt) return { ok: false, reason: "challenge expired" };
+  if (challenge.expiresAt - challenge.issuedAt > MAX_TTL_SECONDS)
+    return { ok: false, reason: "challenge lifetime too long" };
+  let valid = false;
+  try {
+    valid = await client.verifyTypedData({
+      address: challenge.signer,
+      signature,
+      ...typedChallenge(challenge, await client.getChainId()),
+    });
+  } catch {
+    valid = false; // malformed signature bytes
+  }
+  if (!valid) return { ok: false, reason: "signature does not match agent-signer" };
+  if (!(await nonceStore.consume(challenge.nonce, challenge.expiresAt)))
+    return { ok: false, reason: "nonce already used (replay)" };
+  return { ok: true };
 }
