@@ -51,6 +51,27 @@ export async function createAgent(
       [setText(TEXT_KEYS.CONTEXT, opts.context), setText(TEXT_KEYS.SIGNER, encodeEvmAddress(chainId, opts.identity))],
     ],
   });
+  // Simulate the registry entry first, against the resolver's predicted address: a label that cannot be registered
+  // (still active, or not allowed) fails here, before a resolver is deployed for nothing.
+  const company = companyAccount(clients);
+  const predicted = await clients.publicClient.readContract({
+    address: deployments.ens.verifiableFactory,
+    abi: verifiableFactoryAbi,
+    functionName: "predictProxyAddress",
+    args: [company, salt],
+  });
+  const registerCall = {
+    address: registry,
+    abi: userRegistryAbi,
+    functionName: "register",
+    args: [label, zeroAddress, zeroAddress, predicted, 0n, maxUint64],
+  } as const;
+  try {
+    await clients.publicClient.simulateContract({ ...registerCall, account: company });
+  } catch (cause) {
+    throw new Error(`createAgent: ${label} cannot be registered in ${registry}`, { cause });
+  }
+
   const deployed = await send(clients, {
     address: deployments.ens.verifiableFactory,
     abi: verifiableFactoryAbi,
@@ -58,12 +79,11 @@ export async function createAgent(
     args: [deployments.ens.permissionedResolverImpl, salt, init],
   });
   const resolver = deployed.result;
+  if (resolver !== predicted) throw new Error(`createAgent: resolver ${resolver} is not the predicted ${predicted}`);
 
   // Reserved entry: no owner, no token, never expires. Only the company's root roles can change it.
   const register = await send(clients, {
-    address: registry,
-    abi: userRegistryAbi,
-    functionName: "register",
+    ...registerCall,
     args: [label, zeroAddress, zeroAddress, resolver, 0n, maxUint64],
   });
 

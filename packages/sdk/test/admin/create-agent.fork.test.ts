@@ -131,4 +131,20 @@ describe("endpoint key least privilege", () => {
     });
     await expect(write).rejects.toThrow(/EAC(UnauthorizedAccountRoles|CannotGrantRoles)/);
   }, 30_000);
+
+  it("refuses an active label before deploying anything", async () => {
+    const nonce = () => fork.publicClient.getTransactionCount({ address: COMPANY });
+    const before = await nonce();
+    const again = createAgent(company.clients, {
+      deployments: fork.deployments,
+      registry: company.registry,
+      companyName: company.name,
+      label: "agent-a",
+      context: "Duplicate",
+      identity: IDENTITY,
+      endpointKey: KEY_A,
+    });
+    await expect(again).rejects.toThrow(/createAgent: agent-a cannot be registered/);
+    expect(await nonce()).toBe(before);
+  }, 60_000);
 });
