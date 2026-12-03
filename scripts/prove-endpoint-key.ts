@@ -83,11 +83,11 @@ if (args.revoked) {
     functionName: "setText",
     args: [dns, TEXT_KEYS.SIGNER, "0x00"],
   });
-  await forbidden(`${label} key changes its own resolver in the company registry`, {
-    address: company.registry,
+  await forbidden(`${label} key changes its own resolver in its registry`, {
+    address: agent.registry ?? company.registry,
     abi: userRegistryAbi as Abi,
     functionName: "setResolver",
-    args: [BigInt(labelhash(label)), key.address],
+    args: [BigInt(labelhash(agent.name.split(".")[0])), key.address],
   });
   const other = args.other ? agents[args.other] : undefined;
   if (other) {

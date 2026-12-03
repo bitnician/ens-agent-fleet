@@ -13,6 +13,10 @@ export type AgentRecord = {
   resolver: Address;
   identity: Address;
   endpointKey: Address;
+  /** Registry holding the agent's entry; absent means the company registry. */
+  registry?: Address;
+  /** Child registry for nested agents under this one, once attached. */
+  subregistry?: Address;
   retired?: boolean;
 };
 export type Project = {
