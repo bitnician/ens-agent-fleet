@@ -18,7 +18,8 @@
     "company": {
       "name": "agentfleet.eth",
       "label": "agentfleet",
-      "registry": "0x0a960C4Bcb1439BDf7C533e970549596882E74BD"
+      "registry": "0x0a960C4Bcb1439BDf7C533e970549596882E74BD",
+      "resolver": "0xF5F8f50c2cd6ebC4c49981a43Cb7801559b8F880"
     },
     "agents": {
       "agent-a": {
