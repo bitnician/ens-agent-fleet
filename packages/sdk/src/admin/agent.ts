@@ -84,23 +84,26 @@ export async function createAgent(
 
 /**
  * Retires an agent in one tx (resolver multicall): revokes the endpoint key's SET_TEXT on agent-endpoint[mcp], then
- * clears the endpoint so clients stop connecting. The resolver, agent-context and agent-signer stay.
+ * clears the endpoint and agent-signer so clients stop connecting and stop trusting the identity key. The resolver
+ * and agent-context stay. Afterwards it reads the key's roles on the endpoint resource and at root, and throws if any
+ * remain (a grant this module did not make).
  */
 export async function retireAgent(
   clients: AdminClients,
   opts: { name: string; resolver: Address; endpointKey: Address },
 ): Promise<{ hash: Hash }> {
+  const dnsName = dnsEncode(opts.name);
+  const clear = (key: string) =>
+    encodeFunctionData({ abi: permissionedResolverAbi, functionName: "setText", args: [dnsName, key, ""] });
+  const endpointResource = textKeyResource(TEXT_KEYS.ENDPOINT_MCP);
   const calls = [
     encodeFunctionData({
       abi: permissionedResolverAbi,
       functionName: "revokeRoles",
-      args: [textKeyResource(TEXT_KEYS.ENDPOINT_MCP), RESOLVER_ROLES.SET_TEXT, opts.endpointKey],
+      args: [endpointResource, RESOLVER_ROLES.SET_TEXT, opts.endpointKey],
     }),
-    encodeFunctionData({
-      abi: permissionedResolverAbi,
-      functionName: "setText",
-      args: [dnsEncode(opts.name), TEXT_KEYS.ENDPOINT_MCP, ""],
-    }),
+    clear(TEXT_KEYS.ENDPOINT_MCP),
+    clear(TEXT_KEYS.SIGNER),
   ];
   const { hash } = await send(clients, {
     address: opts.resolver,
@@ -108,5 +111,21 @@ export async function retireAgent(
     functionName: "multicall",
     args: [calls],
   });
+
+  const { blockNumber } = await clients.publicClient.getTransactionReceipt({ hash });
+  for (const resource of [endpointResource, 0n]) {
+    const left = await clients.publicClient.readContract({
+      address: opts.resolver,
+      abi: permissionedResolverAbi,
+      functionName: "roles",
+      args: [resource, opts.endpointKey],
+      blockNumber,
+    });
+    if (left !== 0n) {
+      throw new Error(
+        `retireAgent: ${opts.endpointKey} still holds roles 0x${left.toString(16)} on resource ${resource}`,
+      );
+    }
+  }
   return { hash };
 }
