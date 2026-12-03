@@ -7,3 +7,4 @@ export * from "./dns.js";
 export * from "./erc7930.js";
 export * from "./resolve.js";
 export * from "./roles.js";
+export * from "./verify.js";
