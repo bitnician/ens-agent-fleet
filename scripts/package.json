@@ -5,6 +5,7 @@
   "description": "Live viem scripts: company namespace and agents on Sepolia",
   "type": "module",
   "scripts": {
+    "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p .",
     "setup-company": "tsx --env-file-if-exists=../.env setup-company.ts",
     "create-agent": "tsx --env-file-if-exists=../.env create-agent.ts",
