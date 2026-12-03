@@ -1,2 +1,2 @@
 // Server: answer endpoint-proof challenges with the identity key.
-export {};
+export * from "./proof.js";
