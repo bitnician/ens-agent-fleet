@@ -1,12 +1,13 @@
 // Acts as an agent's endpoint key on chain to prove least privilege (criteria 3-5). Each forbidden write is simulated
 // (decoded error shown), then sent with fixed gas so a reverted tx hash is on record.
 // Usage: pnpm -C scripts prove-endpoint-key --label agent-a --endpoint <url> --other agent-b [--revoked] [--rpc-url <url>]
-import { dnsEncode, permissionedResolverAbi, TEXT_KEYS, userRegistryAbi } from "@fleet/sdk";
+import { dnsEncode, permissionedResolverAbi, TEXT_KEYS } from "@fleet/sdk";
 import { type AdminClients, send } from "@fleet/sdk/admin";
-import { type Abi, BaseError, ContractFunctionRevertedError, formatEther, labelhash, parseEther } from "viem";
+import { type Abi, BaseError, ContractFunctionRevertedError, formatEther, parseEther } from "viem";
 import { connect, scriptArgs } from "./lib/clients.js";
 import { agentAccount } from "./lib/keys.js";
 import { readProject } from "./lib/project.js";
+import { forbiddenWrites, type Write } from "./lib/proofs.js";
 
 const args = scriptArgs({
   label: { type: "string" },
@@ -41,9 +42,8 @@ if (balance < parseEther("0.005")) {
   console.log(`funded ${key.address} with 0.01 ETH (had ${formatEther(balance)})\n  ${txLink(hash)}`);
 }
 
-type Write = { address: `0x${string}`; abi: Abi; functionName: string; args: readonly unknown[] };
 /** Simulates (must revert), then sends with fixed gas and checks the receipt reverted. */
-async function forbidden(what: string, call: Write, c: AdminClients = asKey) {
+async function forbidden(what: string, call: Write, errors = ["EACUnauthorizedAccountRoles"], c: AdminClients = asKey) {
   const reason = await c.publicClient.simulateContract({ ...call, account: key }).then(
     () => undefined,
     (e: unknown) => {
@@ -52,7 +52,7 @@ async function forbidden(what: string, call: Write, c: AdminClients = asKey) {
     },
   );
   if (!reason) throw new Error(`FAIL: ${what} would succeed`);
-  if (reason !== "EACUnauthorizedAccountRoles") throw new Error(`FAIL: ${what} reverted for another reason: ${reason}`);
+  if (!errors.includes(reason)) throw new Error(`FAIL: ${what} reverted for another reason: ${reason}`);
   const hash = await c.walletClient.writeContract({
     ...call,
     account: key,
@@ -64,38 +64,37 @@ async function forbidden(what: string, call: Write, c: AdminClients = asKey) {
   console.log(`reverted as expected: ${what}\n  ${reason}\n  ${txLink(hash)}`);
 }
 
-const resolver = { address: agent.resolver, abi: permissionedResolverAbi as Abi };
-const dns = dnsEncode(agent.name);
-const setEndpoint = { ...resolver, functionName: "setText", args: [dns, TEXT_KEYS.ENDPOINT_MCP, endpoint] };
+const setEndpoint: Write = {
+  address: agent.resolver,
+  abi: permissionedResolverAbi as Abi,
+  functionName: "setText",
+  args: [dnsEncode(agent.name), TEXT_KEYS.ENDPOINT_MCP, endpoint],
+};
 
 if (args.revoked) {
   await forbidden(`revoked key writes ${label}'s endpoint`, setEndpoint);
 } else {
   const { hash } = await send(asKey, setEndpoint as never);
   console.log(`endpoint key set ${label} agent-endpoint[mcp] = ${endpoint}\n  ${txLink(hash)}`);
-  await forbidden(`${label} key sets its own addr`, {
-    ...resolver,
-    functionName: "setAddress",
-    args: [dns, 60n, key.address],
+  const otherAgent = args.other ? agents[args.other] : undefined;
+  if (args.other && !otherAgent) throw new Error(`no agent ${args.other} in the project file`);
+  const writes = forbiddenWrites({
+    label,
+    agent,
+    registry: agent.registry ?? company.registry,
+    key: key.address,
+    ...(args.other && otherAgent ? { other: { label: args.other, agent: otherAgent } } : {}),
   });
-  await forbidden(`${label} key replaces its own agent-signer`, {
-    ...resolver,
-    functionName: "setText",
-    args: [dns, TEXT_KEYS.SIGNER, "0x00"],
-  });
-  await forbidden(`${label} key changes its own resolver in its registry`, {
-    address: agent.registry ?? company.registry,
-    abi: userRegistryAbi as Abi,
-    functionName: "setResolver",
-    args: [BigInt(labelhash(agent.name.split(".")[0])), key.address],
-  });
-  const other = args.other ? agents[args.other] : undefined;
-  if (other) {
-    await forbidden(`${label} key writes ${args.other}'s endpoint`, {
-      address: other.resolver,
-      abi: permissionedResolverAbi as Abi,
-      functionName: "setText",
-      args: [dnsEncode(other.name), TEXT_KEYS.ENDPOINT_MCP, "https://evil.invalid/mcp"],
-    });
-  }
+  for (const w of writes) await forbidden(w.what, w.call, w.errors);
 }
+
+// The key never holds a root (resolver-wide) role, before or after any of the above.
+const rootRoles = await clients.publicClient.readContract({
+  address: agent.resolver,
+  abi: permissionedResolverAbi,
+  functionName: "roles",
+  args: [0n, key.address],
+  blockNumber: await clients.publicClient.getBlockNumber({ cacheTime: 0 }),
+});
+if (rootRoles !== 0n) throw new Error(`FAIL: ${label}'s endpoint key holds root roles 0x${rootRoles.toString(16)}`);
+console.log(`${label}'s endpoint key holds no root role on its resolver`);
