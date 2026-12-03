@@ -1,7 +1,7 @@
 // Client side of the endpoint proof: build a challenge locally, send it to the agent's server, check the signature.
 import { bytesToHex, type Hex, type PublicClient } from "viem";
-import { type EndpointChallenge, MAX_TTL_SECONDS, typedChallenge } from "./challenge.js";
-import type { ResolvedAgent } from "./resolve.js";
+import { type EndpointChallenge, MAX_TTL_SECONDS, PROOF_PATH, toWire, typedChallenge } from "./challenge.js";
+import { AgentRejected, type ResolvedAgent, resolveAgent } from "./resolve.js";
 
 export const nowSeconds = (): bigint => BigInt(Math.floor(Date.now() / 1000));
 
@@ -77,4 +77,61 @@ export async function checkProof(
   if (!(await nonceStore.consume(challenge.nonce, challenge.expiresAt)))
     return { ok: false, reason: "nonce already used (replay)" };
   return { ok: true };
+}
+
+export type VerifyResult = { ok: true; agent: ResolvedAgent } | { ok: false; reason: string; agent?: ResolvedAgent };
+
+export type VerifyOptions = {
+  /** Who is verifying (e.g. the dashboard's origin): binds the signature to this verifier. */
+  audience: string;
+  nonceStore: NonceStore;
+  /** Tests only: accept http:// on 127.0.0.1 and localhost. */
+  allowInsecureLocalhost?: boolean;
+  timeoutMs?: number;
+};
+
+/**
+ * Verifies that the server behind an agent's `agent-endpoint[mcp]` holds its `agent-signer` key: resolve at one block
+ * (own resolver, valid signer), require https, POST a locally built challenge to the endpoint's origin (no redirects),
+ * then checkProof. Never throws for a failing agent: returns the first failing rule as `reason`.
+ */
+export async function verifyAgent(client: PublicClient, name: string, opts: VerifyOptions): Promise<VerifyResult> {
+  let agent: ResolvedAgent;
+  try {
+    agent = await resolveAgent(client, name);
+  } catch (e) {
+    if (e instanceof AgentRejected) return { ok: false, reason: e.reason };
+    throw e;
+  }
+  const fail = (reason: string): VerifyResult => ({ ok: false, reason, agent });
+  if (!agent.endpoint) return fail("no agent-endpoint[mcp]");
+  if (agent.signer.chainId !== (await client.getChainId())) return fail("agent-signer is bound to another chain");
+  let url: URL;
+  try {
+    url = new URL(agent.endpoint);
+  } catch {
+    return fail("agent-endpoint[mcp] is not a URL");
+  }
+  const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+  if (url.protocol !== "https:" && !(opts.allowInsecureLocalhost && local && url.protocol === "http:"))
+    return fail("endpoint is not https");
+
+  const challenge = buildChallenge(agent, { audience: opts.audience });
+  let signature: unknown;
+  try {
+    const res = await fetch(new URL(PROOF_PATH, url.origin), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ challenge: toWire(challenge) }),
+      redirect: "error",
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
+    });
+    if (!res.ok) return fail(`server refused the challenge (${res.status})`);
+    signature = ((await res.json()) as { signature?: unknown } | null)?.signature;
+  } catch (e) {
+    return fail(`endpoint unreachable: ${(e as Error).message}`);
+  }
+  if (typeof signature !== "string" || !/^0x[0-9a-fA-F]*$/.test(signature)) return fail("server returned no signature");
+  const proof = await checkProof(client, challenge, signature as Hex, { nonceStore: opts.nonceStore });
+  return proof.ok ? { ok: true, agent } : fail(proof.reason);
 }
