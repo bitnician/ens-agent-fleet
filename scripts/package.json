@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
-    "setup-company": "tsx --env-file-if-exists=../.env setup-company.ts"
+    "setup-company": "tsx --env-file-if-exists=../.env setup-company.ts",
+    "create-agent": "tsx --env-file-if-exists=../.env create-agent.ts",
+    "retire-agent": "tsx --env-file-if-exists=../.env retire-agent.ts"
   },
   "dependencies": {
     "@fleet/sdk": "workspace:*",
