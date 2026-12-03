@@ -5,7 +5,8 @@
   "description": "Client: resolve an agent through ENS and verify its endpoint",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./admin": "./src/admin/index.ts"
   },
   "scripts": {
     "test": "vitest run --passWithNoTests",
