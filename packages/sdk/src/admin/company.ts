@@ -1,6 +1,6 @@
 // Company namespace: its UserRegistry and the `<company>.eth` registration.
-import { type Address, bytesToHex, encodeFunctionData, type Hash } from "viem";
-import { userRegistryAbi, verifiableFactoryAbi } from "../abi.js";
+import { type Address, bytesToHex, encodeFunctionData, type Hash, zeroAddress, zeroHash } from "viem";
+import { ethRegistrarAbi, mockUsdcAbi, userRegistryAbi, verifiableFactoryAbi } from "../abi.js";
 import type { Deployments } from "../deployments.js";
 import { COMPANY_REGISTRY_ROOT } from "../roles.js";
 import { type AdminClients, send } from "./send.js";
@@ -34,4 +34,71 @@ export async function deployCompanyRegistry(
     args: [deployments.ens.userRegistryImpl, salt, init],
   });
   return { registry: result, salt, hash };
+}
+
+const ONE_YEAR = 365n * 24n * 3600n;
+
+/**
+ * Registers `<label>.eth` with `registry` as its subregistry, then sets the registry's canonical parent.
+ * Pays in the deployments' MockUSDC (testnets: public mint). Commit-reveal: `waitForCommitment(minAge)` must return
+ * once `minAge` seconds have passed on chain (scripts sleep; fork tests warp time).
+ */
+export async function registerCompany(
+  clients: AdminClients,
+  opts: {
+    deployments: Deployments;
+    label: string;
+    registry: Address;
+    duration?: bigint;
+    waitForCommitment: (minAgeSeconds: bigint) => Promise<void>;
+  },
+): Promise<{ name: string; hashes: Record<"mint" | "approve" | "commit" | "register" | "setParent", Hash> }> {
+  const { deployments, label, registry, duration = ONE_YEAR } = opts;
+  const { ethRegistrar, ethRegistry, mockUsdc } = deployments.ens;
+  const owner = companyAccount(clients);
+  const read = clients.publicClient.readContract;
+  const registrar = { address: ethRegistrar, abi: ethRegistrarAbi } as const;
+
+  if (!(await read({ ...registrar, functionName: "isAvailable", args: [label] }))) {
+    throw new Error(`registerCompany: ${label}.eth is not available`);
+  }
+  const [base, premium] = await read({
+    ...registrar,
+    functionName: "getRegisterPrice",
+    args: [label, duration, mockUsdc],
+  });
+  const price = base + premium;
+  const mint = await send(clients, { address: mockUsdc, abi: mockUsdcAbi, functionName: "mint", args: [owner, price] });
+  const approve = await send(clients, {
+    address: mockUsdc,
+    abi: mockUsdcAbi,
+    functionName: "approve",
+    args: [ethRegistrar, price],
+  });
+
+  const secret = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+  const commitArgs = [label, owner, secret, registry, zeroAddress, duration] as const;
+  const commitment = await read({ ...registrar, functionName: "makeCommitment", args: [...commitArgs, zeroHash] });
+  const commit = await send(clients, { ...registrar, functionName: "commit", args: [commitment] });
+  await opts.waitForCommitment(await read({ ...registrar, functionName: "MIN_COMMITMENT_AGE" }));
+  const register = await send(clients, {
+    ...registrar,
+    functionName: "register",
+    args: [...commitArgs, mockUsdc, zeroHash],
+  });
+
+  const setParent = await send(clients, {
+    address: registry,
+    abi: userRegistryAbi,
+    functionName: "setParent",
+    args: [ethRegistry, label],
+  });
+  const hashes = {
+    mint: mint.hash,
+    approve: approve.hash,
+    commit: commit.hash,
+    register: register.hash,
+    setParent: setParent.hash,
+  };
+  return { name: `${label}.eth`, hashes };
 }
