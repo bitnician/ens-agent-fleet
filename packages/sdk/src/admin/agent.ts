@@ -1,0 +1,83 @@
+// Agent lifecycle: each agent is a reserved entry in the company registry with its own PermissionedResolver.
+import { type Address, encodeFunctionData, type Hash, maxUint64, zeroAddress } from "viem";
+import { normalize } from "viem/ens";
+import { permissionedResolverAbi, userRegistryAbi, verifiableFactoryAbi } from "../abi.js";
+import type { Deployments } from "../deployments.js";
+import { dnsEncode } from "../dns.js";
+import { encodeEvmAddress } from "../erc7930.js";
+import { COMPANY_RESOLVER_ROOT, TEXT_KEYS } from "../roles.js";
+import { companyAccount, randomSalt } from "./company.js";
+import { type AdminClients, send } from "./send.js";
+
+export type CreateAgentOptions = {
+  deployments: Deployments;
+  /** The company's UserRegistry, parent of the agent's name. */
+  registry: Address;
+  /** The company's name, e.g. `company.eth`. */
+  companyName: string;
+  /** A single normalized label, e.g. `agent-a`. */
+  label: string;
+  /** Short description stored as `agent-context`. */
+  context: string;
+  /** Identity key that signs endpoint challenges, stored as an ERC-7930 `agent-signer`. */
+  identity: Address;
+  /** The only key allowed to write the agent's `agent-endpoint[mcp]`. */
+  endpointKey: Address;
+  salt?: bigint;
+};
+
+/**
+ * Creates an agent: a fresh PermissionedResolver (company holds every root role; agent-context and agent-signer
+ * seeded at initialize), a reserved registry entry pointing at it, and a single-key grant for the endpoint key.
+ */
+export async function createAgent(
+  clients: AdminClients,
+  opts: CreateAgentOptions,
+): Promise<{ name: string; resolver: Address; hashes: Record<"deployResolver" | "register" | "grant", Hash> }> {
+  const { deployments, registry, label, salt = randomSalt() } = opts;
+  if (label.includes(".") || normalize(label) !== label)
+    throw new Error(`createAgent: "${label}" is not a normalized label`);
+  const name = `${label}.${normalize(opts.companyName)}`;
+  const dnsName = dnsEncode(name);
+  const chainId = await clients.publicClient.getChainId();
+
+  const setText = (key: string, value: string) =>
+    encodeFunctionData({ abi: permissionedResolverAbi, functionName: "setText", args: [dnsName, key, value] });
+  const init = encodeFunctionData({
+    abi: permissionedResolverAbi,
+    functionName: "initialize",
+    args: [
+      [{ account: companyAccount(clients), roleBitmap: COMPANY_RESOLVER_ROOT }],
+      [setText(TEXT_KEYS.CONTEXT, opts.context), setText(TEXT_KEYS.SIGNER, encodeEvmAddress(chainId, opts.identity))],
+    ],
+  });
+  const deployed = await send(clients, {
+    address: deployments.ens.verifiableFactory,
+    abi: verifiableFactoryAbi,
+    functionName: "deployProxy",
+    args: [deployments.ens.permissionedResolverImpl, salt, init],
+  });
+  const resolver = deployed.result;
+
+  // Reserved entry: no owner, no token, never expires. Only the company's root roles can change it.
+  const register = await send(clients, {
+    address: registry,
+    abi: userRegistryAbi,
+    functionName: "register",
+    args: [label, zeroAddress, zeroAddress, resolver, 0n, maxUint64],
+  });
+
+  const endpointSetter = encodeFunctionData({
+    abi: permissionedResolverAbi,
+    functionName: "setText",
+    args: ["0x", TEXT_KEYS.ENDPOINT_MCP, ""],
+  });
+  const grant = await send(clients, {
+    address: resolver,
+    abi: permissionedResolverAbi,
+    functionName: "grantSetterRoles",
+    args: [endpointSetter, opts.endpointKey],
+  });
+
+  return { name, resolver, hashes: { deployResolver: deployed.hash, register: register.hash, grant: grant.hash } };
+}

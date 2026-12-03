@@ -1,4 +1,5 @@
 // Company-side writes shared by the dashboard and the scripts: namespace, agents, revocation.
 
+export * from "./agent.js";
 export * from "./company.js";
 export * from "./send.js";
