@@ -37,6 +37,7 @@ export const userRegistryAbi = parseAbi([
 export const ethRegistryAbi = parseAbi([
   ...eacErrors,
   "function setSubregistry(uint256 anyId, address registry)",
+  "function setResolver(uint256 anyId, address resolver)",
   "function getResolver(string label) view returns (address)",
   "function getSubregistry(string label) view returns (address)",
 ]);

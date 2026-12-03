@@ -2,6 +2,7 @@
 
 export * from "./agent.js";
 export * from "./company.js";
+export * from "./directory.js";
 export * from "./invariant.js";
 export * from "./send.js";
 export * from "./subregistry.js";
