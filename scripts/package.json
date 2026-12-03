@@ -12,7 +12,9 @@
     "retire-agent": "tsx --env-file-if-exists=../.env retire-agent.ts",
     "gen-agent-keys": "tsx gen-agent-keys.ts",
     "prove-endpoint-key": "tsx --env-file-if-exists=../.env prove-endpoint-key.ts",
-    "set-directory": "tsx --env-file-if-exists=../.env set-directory.ts"
+    "set-directory": "tsx --env-file-if-exists=../.env set-directory.ts",
+    "set-endpoint": "tsx --env-file-if-exists=../.env set-endpoint.ts",
+    "verify-agent": "tsx verify-agent.ts"
   },
   "dependencies": {
     "@fleet/sdk": "workspace:*",
