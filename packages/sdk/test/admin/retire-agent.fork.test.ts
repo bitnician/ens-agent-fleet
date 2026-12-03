@@ -1,4 +1,5 @@
 // Acceptance criterion 5: the company revokes an agent; its endpoint key's next write reverts.
+import { decodeFunctionResult, encodeFunctionData, namehash, parseAbi } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { permissionedResolverAbi } from "../../src/abi.js";
 import { createAgent, retireAgent, send } from "../../src/admin/index.js";
@@ -7,6 +8,8 @@ import { RESOLVER_ROLES, TEXT_KEYS, textKeyResource } from "../../src/roles.js";
 import { setupCompany } from "../company.js";
 import { type Fork, startFork } from "../fork.js";
 
+const textAbi = parseAbi(["function text(bytes32 node, string key) view returns (string)"]);
+const resolveAbi = parseAbi(["function resolve(bytes name, bytes data) view returns (bytes)"]);
 const COMPANY = "0x00000000000000000000000000000000c0a1be11";
 const IDENTITY = "0x00000000000000000000000000000000001d0001";
 const KEY = "0x00000000000000000000000000000000e7d9000a";
@@ -48,15 +51,27 @@ beforeAll(async () => {
 afterAll(() => fork?.stop());
 
 describe("retireAgent", () => {
-  it("revokes the endpoint key and clears the endpoint and agent-signer in one tx", async () => {
+  it("revokes the endpoint key, clears the endpoint and agent-signer, then unregisters the name", async () => {
     expect(await text(TEXT_KEYS.ENDPOINT_MCP)).toBe("https://agent-a.example/mcp");
-    const { hash } = await retireAgent(company.clients, {
+    const { hashes } = await retireAgent(company.clients, {
       name: agent.name,
+      registry: company.registry,
       resolver: agent.resolver,
       endpointKey: KEY,
     });
-    expect((await fork.publicClient.getTransactionReceipt({ hash })).status).toBe("success");
-
+    for (const hash of Object.values(hashes)) {
+      expect((await fork.publicClient.getTransactionReceipt({ hash })).status).toBe("success");
+    }
+    const read = (key: string) =>
+      fork.publicClient.readContract({
+        address: agent.resolver,
+        abi: resolveAbi,
+        functionName: "resolve",
+        args: [
+          dnsEncode(agent.name),
+          encodeFunctionData({ abi: textAbi, functionName: "text", args: [namehash(agent.name), key] }),
+        ],
+      });
     const roles = await fork.publicClient.readContract({
       address: agent.resolver,
       abi: permissionedResolverAbi,
@@ -64,10 +79,29 @@ describe("retireAgent", () => {
       args: [textKeyResource(TEXT_KEYS.ENDPOINT_MCP), KEY],
     });
     expect(roles).toBe(0n);
-    expect(await text(TEXT_KEYS.ENDPOINT_MCP)).toBeNull();
-    expect(await text(TEXT_KEYS.SIGNER)).toBeNull();
-    expect(await text(TEXT_KEYS.CONTEXT)).toBe("Test agent");
+    // On the resolver itself: endpoint and signer cleared, context kept.
+    const decode = async (key: string) =>
+      decodeFunctionResult({ abi: textAbi, functionName: "text", data: await read(key) });
+    expect(await decode(TEXT_KEYS.ENDPOINT_MCP)).toBe("");
+    expect(await decode(TEXT_KEYS.SIGNER)).toBe("");
+    expect(await decode(TEXT_KEYS.CONTEXT)).toBe("Test agent");
+    // Through the Universal Resolver, as clients see it: the name no longer resolves at all.
+    expect(await text(TEXT_KEYS.CONTEXT)).toBeNull();
   }, 60_000);
+
+  it("the label can be registered again after retiring", async () => {
+    const again = await createAgent(company.clients, {
+      deployments: fork.deployments,
+      registry: company.registry,
+      companyName: company.name,
+      label: "agent-a",
+      context: "Replacement",
+      identity: IDENTITY,
+      endpointKey: "0x00000000000000000000000000000000e7d9000b",
+    });
+    expect(again.resolver).not.toBe(agent.resolver);
+    expect(await text(TEXT_KEYS.CONTEXT)).toBe("Replacement");
+  }, 120_000);
 
   it("the endpoint key's next write reverts", async () => {
     await expect(publishEndpoint("https://agent-a.example/mcp")).rejects.toThrow(/EACUnauthorizedAccountRoles/);
@@ -90,7 +124,12 @@ describe("retireAgent", () => {
       functionName: "grantRootRoles",
       args: [RESOLVER_ROLES.SET_TEXT, KEY],
     });
-    const retire = retireAgent(company.clients, { name: other.name, resolver: other.resolver, endpointKey: KEY });
+    const retire = retireAgent(company.clients, {
+      name: other.name,
+      registry: company.registry,
+      resolver: other.resolver,
+      endpointKey: KEY,
+    });
     await expect(retire).rejects.toThrow(/still holds roles/);
   }, 120_000);
 });

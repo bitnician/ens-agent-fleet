@@ -1,5 +1,5 @@
 // Agent lifecycle: each agent is a reserved entry in the company registry with its own PermissionedResolver.
-import { type Address, encodeFunctionData, type Hash, maxUint64, zeroAddress } from "viem";
+import { type Address, encodeFunctionData, type Hash, labelhash, maxUint64, zeroAddress } from "viem";
 import { normalize } from "viem/ens";
 import { permissionedResolverAbi, userRegistryAbi, verifiableFactoryAbi } from "../abi.js";
 import type { Deployments } from "../deployments.js";
@@ -83,15 +83,22 @@ export async function createAgent(
 }
 
 /**
- * Retires an agent in one tx (resolver multicall): revokes the endpoint key's SET_TEXT on agent-endpoint[mcp], then
- * clears the endpoint and agent-signer so clients stop connecting and stop trusting the identity key. The resolver
- * and agent-context stay. Afterwards it reads the key's roles on the endpoint resource and at root, and throws if any
- * remain (a grant this module did not make).
+ * Retires an agent in two txs. First a resolver multicall: revokes the endpoint key's SET_TEXT on
+ * agent-endpoint[mcp], then clears the endpoint and agent-signer so clients stop connecting and stop trusting the
+ * identity key (agent-context stays). It then reads the key's roles on the endpoint resource and at root, and throws
+ * if any remain (a grant this module did not make). Last, it unregisters the name from `registry`: the name stops
+ * resolving and the label can be reused.
  */
 export async function retireAgent(
   clients: AdminClients,
-  opts: { name: string; resolver: Address; endpointKey: Address },
-): Promise<{ hash: Hash }> {
+  opts: {
+    name: string;
+    /** Registry holding the agent's reserved entry: the company registry, or a child registry for nested agents. */
+    registry: Address;
+    resolver: Address;
+    endpointKey: Address;
+  },
+): Promise<{ hashes: Record<"retire" | "unregister", Hash> }> {
   const dnsName = dnsEncode(opts.name);
   const clear = (key: string) =>
     encodeFunctionData({ abi: permissionedResolverAbi, functionName: "setText", args: [dnsName, key, ""] });
@@ -127,5 +134,12 @@ export async function retireAgent(
       );
     }
   }
-  return { hash };
+  const label = opts.name.split(".")[0] as string;
+  const unregister = await send(clients, {
+    address: opts.registry,
+    abi: userRegistryAbi,
+    functionName: "unregister",
+    args: [BigInt(labelhash(label))],
+  });
+  return { hashes: { retire: hash, unregister: unregister.hash } };
 }
