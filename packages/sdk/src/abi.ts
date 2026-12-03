@@ -73,3 +73,9 @@ export const mockUsdcAbi = parseAbi([
   "function approve(address spender, uint256 value) returns (bool)",
   "function balanceOf(address account) view returns (uint256)",
 ]);
+
+/** Universal Resolver. `findResolver` returns the resolver for `name` and the byte offset of the name it was set on:
+ * offset 0 means the name has its own resolver; anything else means it inherits an ancestor's. */
+export const universalResolverAbi = parseAbi([
+  "function findResolver(bytes name) view returns (address resolver, bytes32 node, uint256 offset)",
+]);
