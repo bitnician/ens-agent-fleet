@@ -2,7 +2,7 @@
 // (decoded error shown), then sent with fixed gas so a reverted tx hash is on record.
 // Usage: pnpm -C scripts prove-endpoint-key --label agent-a --endpoint <url> --other agent-b [--revoked] [--rpc-url <url>]
 import { dnsEncode, permissionedResolverAbi, TEXT_KEYS } from "@fleet/sdk";
-import { type AdminClients, send } from "@fleet/sdk/admin";
+import { type AdminClients, noteMined, pinnedRead, send, takeNonce } from "@fleet/sdk/admin";
 import { type Abi, BaseError, ContractFunctionRevertedError, formatEther, parseEther } from "viem";
 import { connect, scriptArgs } from "./lib/clients.js";
 import { agentAccount } from "./lib/keys.js";
@@ -44,7 +44,9 @@ if (balance < parseEther("0.005")) {
 
 /** Simulates (must revert), then sends with fixed gas and checks the receipt reverted. */
 async function forbidden(what: string, call: Write, errors = ["EACUnauthorizedAccountRoles"], c: AdminClients = asKey) {
-  const reason = await c.publicClient.simulateContract({ ...call, account: key }).then(
+  const reason = await pinnedRead(c.publicClient, (blockNumber) =>
+    c.publicClient.simulateContract({ ...call, account: key, blockNumber }),
+  ).then(
     () => undefined,
     (e: unknown) => {
       const revert = e instanceof BaseError ? e.walk((x) => x instanceof ContractFunctionRevertedError) : undefined;
@@ -53,13 +55,16 @@ async function forbidden(what: string, call: Write, errors = ["EACUnauthorizedAc
   );
   if (!reason) throw new Error(`FAIL: ${what} would succeed`);
   if (!errors.includes(reason)) throw new Error(`FAIL: ${what} reverted for another reason: ${reason}`);
+  const nonce = await takeNonce(c.publicClient, key.address);
   const hash = await c.walletClient.writeContract({
     ...call,
     account: key,
     chain: c.walletClient.chain,
     gas: 300_000n,
+    nonce,
   } as never);
-  const { status } = await c.publicClient.waitForTransactionReceipt({ hash });
+  const { status, blockNumber } = await c.publicClient.waitForTransactionReceipt({ hash });
+  noteMined(c.publicClient, key.address, nonce, blockNumber);
   if (status !== "reverted") throw new Error(`FAIL: ${what} did not revert on chain`);
   console.log(`reverted as expected: ${what}\n  ${reason}\n  ${txLink(hash)}`);
 }
@@ -89,12 +94,14 @@ if (args.revoked) {
 }
 
 // The key never holds a root (resolver-wide) role, before or after any of the above.
-const rootRoles = await clients.publicClient.readContract({
-  address: agent.resolver,
-  abi: permissionedResolverAbi,
-  functionName: "roles",
-  args: [0n, key.address],
-  blockNumber: await clients.publicClient.getBlockNumber({ cacheTime: 0 }),
-});
+const rootRoles = await pinnedRead(clients.publicClient, (blockNumber) =>
+  clients.publicClient.readContract({
+    address: agent.resolver,
+    abi: permissionedResolverAbi,
+    functionName: "roles",
+    args: [0n, key.address],
+    blockNumber,
+  }),
+);
 if (rootRoles !== 0n) throw new Error(`FAIL: ${label}'s endpoint key holds root roles 0x${rootRoles.toString(16)}`);
 console.log(`${label}'s endpoint key holds no root role on its resolver`);
