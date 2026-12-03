@@ -1,6 +1,6 @@
 // Company namespace: its UserRegistry and the `<company>.eth` registration.
-import { type Address, bytesToHex, encodeFunctionData, type Hash, zeroAddress, zeroHash } from "viem";
-import { ethRegistrarAbi, mockUsdcAbi, userRegistryAbi, verifiableFactoryAbi } from "../abi.js";
+import { type Address, bytesToHex, encodeFunctionData, type Hash, labelhash, zeroAddress, zeroHash } from "viem";
+import { ethRegistrarAbi, ethRegistryAbi, mockUsdcAbi, userRegistryAbi, verifiableFactoryAbi } from "../abi.js";
 import type { Deployments } from "../deployments.js";
 import { COMPANY_REGISTRY_ROOT } from "../roles.js";
 import { type AdminClients, send } from "./send.js";
@@ -102,4 +102,28 @@ export async function registerCompany(
     setParent: setParent.hash,
   };
   return { name: `${label}.eth`, hashes };
+}
+
+/**
+ * Points an already registered `<label>.eth` at a new company registry: sets the registry's canonical parent, then
+ * the ETHRegistry entry's subregistry. Every name in the old registry stops resolving; agents must be re-created.
+ */
+export async function moveCompanyRegistry(
+  clients: AdminClients,
+  { deployments, label, registry }: { deployments: Deployments; label: string; registry: Address },
+): Promise<{ hashes: Record<"setParent" | "setSubregistry", Hash> }> {
+  const { ethRegistry } = deployments.ens;
+  const setParent = await send(clients, {
+    address: registry,
+    abi: userRegistryAbi,
+    functionName: "setParent",
+    args: [ethRegistry, label],
+  });
+  const setSubregistry = await send(clients, {
+    address: ethRegistry,
+    abi: ethRegistryAbi,
+    functionName: "setSubregistry",
+    args: [BigInt(labelhash(label)), registry],
+  });
+  return { hashes: { setParent: setParent.hash, setSubregistry: setSubregistry.hash } };
 }

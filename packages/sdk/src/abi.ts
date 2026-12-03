@@ -35,6 +35,8 @@ export const userRegistryAbi = parseAbi([
 
 /** The ETHRegistry (parent of `<company>.eth`) exposes the same read surface as a UserRegistry. */
 export const ethRegistryAbi = parseAbi([
+  ...eacErrors,
+  "function setSubregistry(uint256 anyId, address registry)",
   "function getResolver(string label) view returns (address)",
   "function getSubregistry(string label) view returns (address)",
 ]);
