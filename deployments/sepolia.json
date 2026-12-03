@@ -14,5 +14,12 @@
     "identityRegistry": "0x8004A818BFB912233c491871b3d84c89A494BD9e"
   },
   "uniswap": {},
-  "project": {}
+  "project": {
+    "company": {
+      "name": "agentfleet.eth",
+      "label": "agentfleet",
+      "registry": "0xcA911B22228471932c06A2971F426A8D4894426D"
+    },
+    "agents": {}
+  }
 }
