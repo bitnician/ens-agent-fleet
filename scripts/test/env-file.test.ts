@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { assertGitIgnored } from "../lib/keys.js";
+import { appendSecrets, assertGitIgnored } from "../lib/keys.js";
 
 let repo: string;
 beforeAll(() => {
@@ -24,5 +24,15 @@ describe("assertGitIgnored", () => {
   it("accepts a path outside any git repository", () => {
     const outside = realpathSync(mkdtempSync(join(tmpdir(), "fleet-nogit-")));
     expect(() => assertGitIgnored(join(outside, ".env"))).not.toThrow();
+  });
+});
+
+describe("appendSecrets", () => {
+  it("appends and leaves the file readable by its owner only, even if it existed with wider permissions", () => {
+    const path = join(repo, ".env");
+    writeFileSync(path, "A=1", { mode: 0o644 });
+    appendSecrets(path, "B=2\n");
+    expect(readFileSync(path, "utf8")).toBe("A=1\nB=2\n");
+    expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 });

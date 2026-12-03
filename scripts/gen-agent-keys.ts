@@ -1,10 +1,10 @@
 // Generates an agent's identity key and endpoint key, appends them to .env and prints only the addresses.
 // The keys never reach stdout, a log or the repo. Usage: pnpm -C scripts gen-agent-keys --label agent-a
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { scriptArgs } from "./lib/clients.js";
-import { agentKeyVars, assertGitIgnored } from "./lib/keys.js";
+import { agentKeyVars, appendSecrets, assertGitIgnored } from "./lib/keys.js";
 
 const ENV_FILE = process.env.FLEET_ENV_FILE ?? resolve(import.meta.dirname, "../.env");
 
@@ -19,7 +19,6 @@ for (const name of Object.values(vars)) {
 
 const identity = generatePrivateKey();
 const endpoint = generatePrivateKey();
-const prefix = existing === "" || existing.endsWith("\n") ? "" : "\n";
-appendFileSync(ENV_FILE, `${prefix}${vars.identity}=${identity}\n${vars.endpoint}=${endpoint}\n`, { mode: 0o600 });
+appendSecrets(ENV_FILE, `${vars.identity}=${identity}\n${vars.endpoint}=${endpoint}\n`);
 console.log(`${label}: keys appended to .env as ${vars.identity} and ${vars.endpoint}`);
 console.log(`  identity ${privateKeyToAddress(identity)}\n  endpoint ${privateKeyToAddress(endpoint)}`);

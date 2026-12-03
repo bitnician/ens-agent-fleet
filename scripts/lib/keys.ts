@@ -1,5 +1,6 @@
 // Agent keys live in .env only (written by gen-agent-keys). Values are never printed.
 import { spawnSync } from "node:child_process";
+import { appendFileSync, chmodSync, existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Hex } from "viem";
 import { type PrivateKeyAccount, privateKeyToAccount } from "viem/accounts";
@@ -27,4 +28,12 @@ export function assertGitIgnored(path: string): void {
   const { status } = spawnSync("git", ["check-ignore", "-q", path], { cwd: dirname(path), stdio: "ignore" });
   if (status === 0 || status === 128) return; // ignored, or not in a repository
   throw new Error(`${path} is not git-ignored: refusing to write private keys there`);
+}
+
+/** Appends `lines` to an env file on a new line, then sets it to 0600 (appendFileSync's mode only applies on create). */
+export function appendSecrets(path: string, lines: string): void {
+  const existing = existsSync(path) ? readFileSync(path, "utf8") : "";
+  const prefix = existing === "" || existing.endsWith("\n") ? "" : "\n";
+  appendFileSync(path, `${prefix}${lines}`, { mode: 0o600 });
+  chmodSync(path, 0o600);
 }
