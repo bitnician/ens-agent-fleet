@@ -1,0 +1,38 @@
+// The `project` section of deployments/sepolia.json: what the live scripts created. Fork rehearsals read and write
+// a copy in the temp folder instead, so the real file only ever lists live Sepolia contracts.
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { Address } from "viem";
+
+const LIVE_FILE = resolve(import.meta.dirname, "../../deployments/sepolia.json");
+const FORK_FILE = join(tmpdir(), "ens-agent-fleet-fork-sepolia.json");
+
+export type AgentRecord = {
+  name: string;
+  resolver: Address;
+  identity: Address;
+  endpointKey: Address;
+  retired?: boolean;
+};
+export type Project = {
+  company?: { name: string; label: string; registry: Address };
+  agents?: Record<string, AgentRecord>;
+};
+
+function file(live: boolean): string {
+  if (!live && !existsSync(FORK_FILE)) copyFileSync(LIVE_FILE, FORK_FILE);
+  return live ? LIVE_FILE : FORK_FILE;
+}
+
+export function readProject(live: boolean): Project {
+  return (JSON.parse(readFileSync(file(live), "utf8")).project ?? {}) as Project;
+}
+
+export function saveProject(live: boolean, update: (project: Project) => Project): void {
+  const path = file(live);
+  const json = JSON.parse(readFileSync(path, "utf8"));
+  json.project = update(json.project ?? {});
+  writeFileSync(path, `${JSON.stringify(json, null, 2)}\n`);
+  console.log(`saved to ${path}`);
+}

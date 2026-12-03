@@ -2,7 +2,7 @@
 // `--rpc-url <anvil>` rehearses on a fork: the deployer is funded there and nothing is written to deployments/.
 import { parseArgs } from "node:util";
 import { getDeployments } from "@fleet/sdk";
-import type { AdminClients } from "@fleet/sdk/admin";
+import { type AdminClients, waitForChainTime } from "@fleet/sdk/admin";
 import {
   createPublicClient,
   createTestClient,
@@ -39,16 +39,22 @@ export async function connect(rpcOverride?: string) {
 
   const chainId = await publicClient.getChainId();
   if (chainId !== sepolia.id) throw new Error(`RPC serves chain ${chainId}; these scripts only run on Sepolia`);
-  if (!live) {
-    const test = createTestClient({ mode: "anvil", chain: sepolia, transport });
-    await test.setBalance({ address: account.address, value: parseEther("10") });
-  }
+  const test = live ? undefined : createTestClient({ mode: "anvil", chain: sepolia, transport });
+  await test?.setBalance({ address: account.address, value: parseEther("10") });
   const balance = await publicClient.getBalance({ address: account.address });
   console.log(`deployer ${account.address}, ${formatEther(balance)} ETH, ${live ? "LIVE Sepolia" : `fork ${rpcUrl}`}`);
   if (balance < MIN_BALANCE) throw new Error("deployer balance is below 0.02 ETH: top up from a Sepolia faucet");
 
-  const clients: AdminClients = { publicClient, walletClient };
-  return { clients, deployments: getDeployments(sepolia.id), live };
-}
+  /** Live: waits for real blocks. Fork: anvil mines only on demand, so warp time and mine one block. */
+  async function waitForCommitment(minAge: bigint) {
+    console.log(`waiting ${minAge + 1n} s of chain time for the commitment`);
+    if (!test) return waitForChainTime(publicClient, minAge + 1n);
+    await test.increaseTime({ seconds: Number(minAge) + 1 });
+    await test.mine({ blocks: 1 });
+  }
 
-export const txLink = (hash: Hash) => `https://sepolia.etherscan.io/tx/${hash}`;
+  const clients: AdminClients = { publicClient, walletClient };
+  /** Etherscan link on live runs; fork hashes exist only on the fork. */
+  const txLink = (hash: Hash) => (live ? `https://sepolia.etherscan.io/tx/${hash}` : `${hash} (fork)`);
+  return { clients, deployments: getDeployments(sepolia.id), live, waitForCommitment, txLink };
+}
