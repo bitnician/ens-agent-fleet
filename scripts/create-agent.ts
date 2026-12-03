@@ -1,8 +1,8 @@
 // Creates an agent under the company recorded by setup-company: own resolver, reserved entry, endpoint-key grant.
 // Usage: pnpm -C scripts create-agent --label agent-a --context "..." --identity 0x.. --endpoint-key 0x.. [--rpc-url <url>]
 // Nested: add --parent agent-a to create child.agent-a.<company> (attaches a child registry under agent-a once).
-import { attachSubregistry, createAgent } from "@fleet/sdk/admin";
-import { type Address, getAddress, isAddress } from "viem";
+import { assertDistinctResolvers, attachSubregistry, createAgent } from "@fleet/sdk/admin";
+import { getAddress, isAddress } from "viem";
 import { connect, scriptArgs } from "./lib/clients.js";
 import { createUnder } from "./lib/nested.js";
 import { type AgentRecord, readProject, saveProject } from "./lib/project.js";
@@ -78,14 +78,11 @@ const { agent, attached } = await createUnder({
 if (attached) console.log(`saved child registry ${attached} together with ${agent.name}`);
 const record = readProject(live).agents?.[key] as AgentRecord;
 
-// Invariant: no two names share a resolver. Checked through the Universal Resolver, as clients see it.
-const universalResolverAddress = deployments.ens.universalResolver;
-const seen = new Map<Address, string>();
-for (const { name, retired } of Object.values({ ...agents, [key]: record })) {
-  if (retired) continue;
-  const resolver = await clients.publicClient.getEnsResolver({ name, universalResolverAddress });
-  const other = seen.get(resolver);
-  if (other) throw new Error(`invariant broken: ${name} and ${other} share resolver ${resolver}`);
-  seen.set(resolver, name);
-}
-console.log(`invariant ok: ${seen.size} active agents, ${seen.size} distinct resolvers`);
+// Invariant: every active agent has its own registry entry, and no two share a resolver. Read from the entries
+// themselves (resolution would hide an inherited resolver), all at one fresh block.
+const active = Object.values({ ...agents, [key]: record }).filter((a) => !a.retired);
+await assertDistinctResolvers(
+  clients.publicClient,
+  active.map((a) => ({ name: a.name, registry: a.registry ?? company.registry })),
+);
+console.log(`invariant ok: ${active.length} active agents, ${active.length} distinct resolvers`);
