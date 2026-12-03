@@ -18,36 +18,75 @@
     "company": {
       "name": "agentfleet.eth",
       "label": "agentfleet",
-      "registry": "0xcA911B22228471932c06A2971F426A8D4894426D"
+      "registry": "0x0a960C4Bcb1439BDf7C533e970549596882E74BD"
     },
     "agents": {
       "agent-a": {
         "name": "agent-a.agentfleet.eth",
-        "resolver": "0xa829aAa1Eb17d205894254034F08B29b44D5b810",
+        "resolver": "0x5Cd281c51c64431c24Bd2f1497bf5B5522f21E28",
         "identity": "0xcA11D59950EE40F7b836A4cacAF3bCf6Dfb8fd74",
         "endpointKey": "0xCbd735bC573e806D172fF0D7B0Ceac410D89818D",
-        "subregistry": "0xBC0d00A882B934D5422c122a2cdFE52f321a2E7E"
+        "subregistry": "0x370e50F2D7Cfaf8346cCead8abd867C0e52E5097"
       },
       "agent-b": {
         "name": "agent-b.agentfleet.eth",
-        "resolver": "0xfAF2D2317a1b8d99b50fD568B2E3347e783F3862",
+        "resolver": "0x70ED5B3A4e3e294442F94931CD67D1f2374cb143",
         "identity": "0xd44926aDeAfC3f8E0C392bB07AC36259b66D2F88",
         "endpointKey": "0x11FEbEe535F24871D286776a05d193C62eff6F31"
       },
       "agent-old": {
         "name": "agent-old.agentfleet.eth",
-        "resolver": "0x350792bD960ac8dE4565F4d863711dFf4c2A24DA",
+        "resolver": "0x5547cE3B003861c7f625e131663A49C9832Be81C",
         "identity": "0x95E99D9AdF993860b086F7bCF84dD4Ded627e80e",
         "endpointKey": "0x7dFB6ee210Df21a4AB796D80fd758fC6d7891ab7",
         "retired": true
       },
       "child.agent-a": {
         "name": "child.agent-a.agentfleet.eth",
-        "resolver": "0x9A36FCDeBF73d1138Ac27bD4b7C8128b90e83f14",
+        "resolver": "0xE2e3006AA73D63FDC974920f29F163e0E273BF71",
         "identity": "0xE7b7Ba72f09EDB03ab3f32DDA7c015b09CF1C768",
         "endpointKey": "0xD7C949896912D4452fC3437D7D5DeE7f48D6fC5d",
-        "registry": "0xBC0d00A882B934D5422c122a2cdFE52f321a2E7E"
+        "registry": "0x370e50F2D7Cfaf8346cCead8abd867C0e52E5097"
       }
-    }
+    },
+    "previous": [
+      {
+        "company": {
+          "name": "agentfleet.eth",
+          "label": "agentfleet",
+          "registry": "0xcA911B22228471932c06A2971F426A8D4894426D"
+        },
+        "agents": {
+          "agent-a": {
+            "name": "agent-a.agentfleet.eth",
+            "resolver": "0xa829aAa1Eb17d205894254034F08B29b44D5b810",
+            "identity": "0xcA11D59950EE40F7b836A4cacAF3bCf6Dfb8fd74",
+            "endpointKey": "0xCbd735bC573e806D172fF0D7B0Ceac410D89818D",
+            "subregistry": "0xBC0d00A882B934D5422c122a2cdFE52f321a2E7E"
+          },
+          "agent-b": {
+            "name": "agent-b.agentfleet.eth",
+            "resolver": "0xfAF2D2317a1b8d99b50fD568B2E3347e783F3862",
+            "identity": "0xd44926aDeAfC3f8E0C392bB07AC36259b66D2F88",
+            "endpointKey": "0x11FEbEe535F24871D286776a05d193C62eff6F31"
+          },
+          "agent-old": {
+            "name": "agent-old.agentfleet.eth",
+            "resolver": "0x350792bD960ac8dE4565F4d863711dFf4c2A24DA",
+            "identity": "0x95E99D9AdF993860b086F7bCF84dD4Ded627e80e",
+            "endpointKey": "0x7dFB6ee210Df21a4AB796D80fd758fC6d7891ab7",
+            "retired": true
+          },
+          "child.agent-a": {
+            "name": "child.agent-a.agentfleet.eth",
+            "resolver": "0x9A36FCDeBF73d1138Ac27bD4b7C8128b90e83f14",
+            "identity": "0xE7b7Ba72f09EDB03ab3f32DDA7c015b09CF1C768",
+            "endpointKey": "0xD7C949896912D4452fC3437D7D5DeE7f48D6fC5d",
+            "registry": "0xBC0d00A882B934D5422c122a2cdFE52f321a2E7E"
+          }
+        },
+        "replacedAt": "2026-12-03T20:13:51.693Z"
+      }
+    ]
   }
 }
