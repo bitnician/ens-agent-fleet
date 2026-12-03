@@ -5,7 +5,7 @@ import { permissionedResolverAbi, userRegistryAbi, verifiableFactoryAbi } from "
 import type { Deployments } from "../deployments.js";
 import { dnsEncode } from "../dns.js";
 import { encodeEvmAddress } from "../erc7930.js";
-import { COMPANY_RESOLVER_ROOT, TEXT_KEYS } from "../roles.js";
+import { COMPANY_RESOLVER_ROOT, RESOLVER_ROLES, TEXT_KEYS, textKeyResource } from "../roles.js";
 import { companyAccount, randomSalt } from "./company.js";
 import { type AdminClients, send } from "./send.js";
 
@@ -80,4 +80,33 @@ export async function createAgent(
   });
 
   return { name, resolver, hashes: { deployResolver: deployed.hash, register: register.hash, grant: grant.hash } };
+}
+
+/**
+ * Retires an agent in one tx (resolver multicall): revokes the endpoint key's SET_TEXT on agent-endpoint[mcp], then
+ * clears the endpoint so clients stop connecting. The resolver, agent-context and agent-signer stay.
+ */
+export async function retireAgent(
+  clients: AdminClients,
+  opts: { name: string; resolver: Address; endpointKey: Address },
+): Promise<{ hash: Hash }> {
+  const calls = [
+    encodeFunctionData({
+      abi: permissionedResolverAbi,
+      functionName: "revokeRoles",
+      args: [textKeyResource(TEXT_KEYS.ENDPOINT_MCP), RESOLVER_ROLES.SET_TEXT, opts.endpointKey],
+    }),
+    encodeFunctionData({
+      abi: permissionedResolverAbi,
+      functionName: "setText",
+      args: [dnsEncode(opts.name), TEXT_KEYS.ENDPOINT_MCP, ""],
+    }),
+  ];
+  const { hash } = await send(clients, {
+    address: opts.resolver,
+    abi: permissionedResolverAbi,
+    functionName: "multicall",
+    args: [calls],
+  });
+  return { hash };
 }
