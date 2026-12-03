@@ -21,6 +21,21 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
 
+  apps/agent-server:
+    dependencies:
+      '@fleet/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
+      '@fleet/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      viem:
+        specifier: ^2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
   packages/agent:
     dependencies:
       '@fleet/sdk':
