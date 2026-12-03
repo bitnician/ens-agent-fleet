@@ -1,12 +1,25 @@
 // The `project` section of deployments/sepolia.json: what the live scripts created. Fork rehearsals read and write
-// a copy in the temp folder instead, so the real file only ever lists live Sepolia contracts.
+// a copy in the temp folder instead, so the real file only ever lists live Sepolia contracts. Each fork gets its own
+// copy: one shared copy outlived its fork and pointed the next rehearsal at contracts that did not exist there.
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Address } from "viem";
 
 const LIVE_FILE = resolve(import.meta.dirname, "../../deployments/sepolia.json");
-const FORK_FILE = join(tmpdir(), "ens-agent-fleet-fork-sepolia.json");
+let forkFile: string | undefined;
+
+/** The fork's project copy: one per anvil fork, identified by its RPC URL and the block it forked from. */
+export function forkFileFor(rpcUrl: string, forkBlock: bigint, dir = tmpdir()): string {
+  const id = createHash("sha256").update(`${rpcUrl}@${forkBlock}`).digest("hex").slice(0, 12);
+  return join(dir, `ens-agent-fleet-fork-sepolia-${forkBlock}-${id}.json`);
+}
+
+/** Selects the fork's project copy for this process (connect() calls it in fork mode). */
+export function useForkFile(path: string): void {
+  forkFile = path;
+}
 
 export type AgentRecord = {
   name: string;
@@ -37,8 +50,10 @@ export function replaceCompany(project: Project, company: Company, now = new Dat
 }
 
 function file(live: boolean): string {
-  if (!live && !existsSync(FORK_FILE)) copyFileSync(LIVE_FILE, FORK_FILE);
-  return live ? LIVE_FILE : FORK_FILE;
+  if (live) return LIVE_FILE;
+  if (!forkFile) throw new Error("no fork project file selected: connect() with --rpc-url selects it");
+  if (!existsSync(forkFile)) copyFileSync(LIVE_FILE, forkFile);
+  return forkFile;
 }
 
 export function readProject(live: boolean): Project {

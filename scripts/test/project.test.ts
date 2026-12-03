@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeChildren, directoryLabels, type Project, replaceCompany } from "../lib/project.js";
+import { activeChildren, directoryLabels, forkFileFor, type Project, replaceCompany } from "../lib/project.js";
 
 const oldCompany = {
   name: "fleet.eth",
@@ -60,5 +60,15 @@ describe("directoryLabels", () => {
       "agent-old": { ...agent, retired: true },
     };
     expect(directoryLabels(agents)).toEqual(["agent-a", "agent-b", "child.agent-a"]);
+  });
+});
+
+describe("forkFileFor", () => {
+  it("gives each fork its own project copy, stable for the same fork", () => {
+    const a = forkFileFor("http://127.0.0.1:8545", 100n, "/tmp");
+    expect(forkFileFor("http://127.0.0.1:8545", 100n, "/tmp")).toBe(a);
+    expect(forkFileFor("http://127.0.0.1:8545", 101n, "/tmp")).not.toBe(a);
+    expect(forkFileFor("http://127.0.0.1:8546", 100n, "/tmp")).not.toBe(a);
+    expect(a).toMatch(/^\/tmp\/ens-agent-fleet-fork-sepolia-100-[0-9a-f]{12}\.json$/);
   });
 });
