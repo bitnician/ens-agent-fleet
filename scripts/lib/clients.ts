@@ -26,6 +26,19 @@ export function scriptArgs<const T extends Record<string, { type: "string" | "bo
   return parseArgs({ options: { ...options, "rpc-url": { type: "string" } }, strict: true }).values;
 }
 
+/** Live mode must reach a real Sepolia node: an anvil fork would get its addresses written to deployments/. */
+export async function assertNotAnvil(client: Pick<PublicClient, "request">): Promise<void> {
+  let version: string;
+  try {
+    version = await client.request({ method: "web3_clientVersion" });
+  } catch {
+    return; // Some providers do not answer it; anvil always does.
+  }
+  if (/anvil/i.test(version)) {
+    throw new Error(`the live RPC is an anvil node (${version}): pass it as --rpc-url to rehearse on a fork`);
+  }
+}
+
 export async function connect(rpcOverride?: string) {
   const key = process.env.DEPLOYER_PRIVATE_KEY;
   if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) {
@@ -40,6 +53,7 @@ export async function connect(rpcOverride?: string) {
 
   const chainId = await publicClient.getChainId();
   if (chainId !== sepolia.id) throw new Error(`RPC serves chain ${chainId}; these scripts only run on Sepolia`);
+  if (live) await assertNotAnvil(publicClient);
   const test = live ? undefined : createTestClient({ mode: "anvil", chain: sepolia, transport });
   await test?.setBalance({ address: account.address, value: parseEther("10") });
   const balance = await publicClient.getBalance({ address: account.address });
