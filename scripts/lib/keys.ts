@@ -1,4 +1,6 @@
 // Agent keys live in .env only (written by gen-agent-keys). Values are never printed.
+import { spawnSync } from "node:child_process";
+import { dirname } from "node:path";
 import type { Hex } from "viem";
 import { type PrivateKeyAccount, privateKeyToAccount } from "viem/accounts";
 
@@ -15,4 +17,14 @@ export function agentAccount(label: string, kind: "identity" | "endpoint"): Priv
   if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key))
     throw new Error(`${name} is missing or malformed in .env (value not shown)`);
   return privateKeyToAccount(key as Hex);
+}
+
+/**
+ * Throws unless git ignores `path` (a file meant to hold private keys). A path outside any git repository is accepted:
+ * there is nothing it could be committed to.
+ */
+export function assertGitIgnored(path: string): void {
+  const { status } = spawnSync("git", ["check-ignore", "-q", path], { cwd: dirname(path), stdio: "ignore" });
+  if (status === 0 || status === 128) return; // ignored, or not in a repository
+  throw new Error(`${path} is not git-ignored: refusing to write private keys there`);
 }

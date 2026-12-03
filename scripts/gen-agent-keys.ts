@@ -4,12 +4,13 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { scriptArgs } from "./lib/clients.js";
-import { agentKeyVars } from "./lib/keys.js";
+import { agentKeyVars, assertGitIgnored } from "./lib/keys.js";
 
 const ENV_FILE = process.env.FLEET_ENV_FILE ?? resolve(import.meta.dirname, "../.env");
 
 const { label } = scriptArgs({ label: { type: "string" } });
 if (!label) throw new Error("usage: gen-agent-keys --label <label>");
+assertGitIgnored(ENV_FILE);
 const vars = agentKeyVars(label);
 const existing = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, "utf8") : "";
 for (const name of Object.values(vars)) {
