@@ -37,7 +37,8 @@
         "name": "agent-old.agentfleet.eth",
         "resolver": "0x350792bD960ac8dE4565F4d863711dFf4c2A24DA",
         "identity": "0x95E99D9AdF993860b086F7bCF84dD4Ded627e80e",
-        "endpointKey": "0x7dFB6ee210Df21a4AB796D80fd758fC6d7891ab7"
+        "endpointKey": "0x7dFB6ee210Df21a4AB796D80fd758fC6d7891ab7",
+        "retired": true
       }
     }
   }
