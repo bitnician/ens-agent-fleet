@@ -19,10 +19,21 @@ export type AgentRecord = {
   subregistry?: Address;
   retired?: boolean;
 };
+export type Company = { name: string; label: string; registry: Address };
+/** A replaced company and the agents it had, kept so their grants can still be found and revoked. */
+export type ArchivedProject = { company: Company; agents: Record<string, AgentRecord>; replacedAt: string };
 export type Project = {
-  company?: { name: string; label: string; registry: Address };
+  company?: Company;
   agents?: Record<string, AgentRecord>;
+  previous?: ArchivedProject[];
 };
+
+/** Sets a new company with no agents; the old company and its agents move under `previous`, never dropped. */
+export function replaceCompany(project: Project, company: Company, now = new Date().toISOString()): Project {
+  const previous = [...(project.previous ?? [])];
+  if (project.company) previous.push({ company: project.company, agents: project.agents ?? {}, replacedAt: now });
+  return { ...project, company, agents: {}, previous };
+}
 
 function file(live: boolean): string {
   if (!live && !existsSync(FORK_FILE)) copyFileSync(LIVE_FILE, FORK_FILE);
