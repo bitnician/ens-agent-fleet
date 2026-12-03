@@ -3,4 +3,5 @@
 export * from "./agent.js";
 export * from "./company.js";
 export * from "./send.js";
+export * from "./subregistry.js";
 export * from "./wait.js";

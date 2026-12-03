@@ -13,7 +13,7 @@ export type CreateAgentOptions = {
   deployments: Deployments;
   /** The company's UserRegistry, parent of the agent's name. */
   registry: Address;
-  /** The company's name, e.g. `company.eth`. */
+  /** Name of the registry's owner: `company.eth`, or the parent agent for a nested one (`agent-a.company.eth`). */
   companyName: string;
   /** A single normalized label, e.g. `agent-a`. */
   label: string;
