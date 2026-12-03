@@ -19,7 +19,8 @@ export type AgentRecord = {
   subregistry?: Address;
   retired?: boolean;
 };
-export type Company = { name: string; label: string; registry: Address };
+/** `resolver` is the company name's own resolver, holding agent-directory (set by set-directory). */
+export type Company = { name: string; label: string; registry: Address; resolver?: Address };
 /** A replaced company and the agents it had, kept so their grants can still be found and revoked. */
 export type ArchivedProject = { company: Company; agents: Record<string, AgentRecord>; replacedAt: string };
 export type Project = {
@@ -59,4 +60,12 @@ export function activeChildren(agents: Record<string, AgentRecord>, label: strin
   return Object.entries(agents)
     .filter(([, a]) => a.registry === sub && !a.retired)
     .map(([key]) => key);
+}
+
+/** agent-directory entries: active agents' labels relative to the company name (`agent-a`, `child.agent-a`), sorted. */
+export function directoryLabels(agents: Record<string, AgentRecord>): string[] {
+  return Object.entries(agents)
+    .filter(([, a]) => !a.retired)
+    .map(([key]) => key)
+    .sort();
 }

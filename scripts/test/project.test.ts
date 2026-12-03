@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeChildren, type Project, replaceCompany } from "../lib/project.js";
+import { activeChildren, directoryLabels, type Project, replaceCompany } from "../lib/project.js";
 
 const oldCompany = {
   name: "fleet.eth",
@@ -48,5 +48,17 @@ describe("activeChildren", () => {
 
   it("is empty for an agent without a child registry", () => {
     expect(activeChildren(agents, "agent-b")).toEqual([]);
+  });
+});
+
+describe("directoryLabels", () => {
+  it("lists active agents, nested ones included, and leaves retired ones out", () => {
+    const agents = {
+      "agent-b": agent,
+      "child.agent-a": agent,
+      "agent-a": agent,
+      "agent-old": { ...agent, retired: true },
+    };
+    expect(directoryLabels(agents)).toEqual(["agent-a", "agent-b", "child.agent-a"]);
   });
 });
