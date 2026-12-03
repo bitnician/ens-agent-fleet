@@ -51,3 +51,12 @@ export function saveProject(live: boolean, update: (project: Project) => Project
   writeFileSync(path, `${JSON.stringify(json, null, 2)}\n`);
   console.log(`saved to ${path}`);
 }
+
+/** Keys of the active agents whose entries live in `label`'s child registry (retiring `label` would orphan them). */
+export function activeChildren(agents: Record<string, AgentRecord>, label: string): string[] {
+  const sub = agents[label]?.subregistry;
+  if (!sub) return [];
+  return Object.entries(agents)
+    .filter(([, a]) => a.registry === sub && !a.retired)
+    .map(([key]) => key);
+}

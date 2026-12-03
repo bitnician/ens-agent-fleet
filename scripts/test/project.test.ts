@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Project, replaceCompany } from "../lib/project.js";
+import { activeChildren, type Project, replaceCompany } from "../lib/project.js";
 
 const oldCompany = {
   name: "fleet.eth",
@@ -30,5 +30,23 @@ describe("replaceCompany", () => {
     expect(replaceCompany({ previous: [archived] }, newCompany, "y").previous).toEqual([archived]);
     const twice = replaceCompany({ company: oldCompany, agents: {}, previous: [archived] }, newCompany, "y");
     expect(twice.previous).toHaveLength(2);
+  });
+});
+
+describe("activeChildren", () => {
+  const sub = "0x00000000000000000000000000000000000000e1" as const;
+  const agents = {
+    "agent-a": { ...agent, subregistry: sub },
+    "agent-b": { ...agent, name: "agent-b.fleet.eth" },
+    "child.agent-a": { ...agent, name: "child.agent-a.fleet.eth", registry: sub },
+    "old.agent-a": { ...agent, name: "old.agent-a.fleet.eth", registry: sub, retired: true },
+  };
+
+  it("lists the active agents in the parent's child registry", () => {
+    expect(activeChildren(agents, "agent-a")).toEqual(["child.agent-a"]);
+  });
+
+  it("is empty for an agent without a child registry", () => {
+    expect(activeChildren(agents, "agent-b")).toEqual([]);
   });
 });
