@@ -1,6 +1,6 @@
 // Acceptance criteria 2 (one resolver per agent via VerifiableFactory) and 3 (reserved entries; only the company can
 // change an agent's resolver).
-import { type Address, labelhash } from "viem";
+import { type Address, encodeFunctionData, labelhash } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { permissionedResolverAbi, userRegistryAbi, verifiableFactoryAbi } from "../../src/abi.js";
 import { createAgent, send } from "../../src/admin/index.js";
@@ -83,5 +83,52 @@ describe("createAgent", () => {
     const agentKey = { publicClient: fork.publicClient, walletClient: await fork.actor(KEY_A) };
     await expect(send(agentKey, { ...setResolver, args })).rejects.toThrow(/EACUnauthorizedAccountRoles/);
     await expect(fork.publicClient.simulateContract({ ...setResolver, args, account: COMPANY })).resolves.toBeDefined();
+  }, 30_000);
+});
+
+// Acceptance criterion 4: the endpoint key writes its own agent-endpoint[mcp]; every other write reverts.
+describe("endpoint key least privilege", () => {
+  const resolverWrite = (resolver: Address) => ({ address: resolver, abi: permissionedResolverAbi }) as const;
+  const keyA = async () => ({ publicClient: fork.publicClient, walletClient: await fork.actor(KEY_A) });
+
+  it("cannot set its own agent's address record", async () => {
+    const write = send(await keyA(), {
+      ...resolverWrite(a.resolver),
+      functionName: "setAddress",
+      args: [dnsEncode(a.name), 60n, KEY_A],
+    });
+    await expect(write).rejects.toThrow(/EACUnauthorizedAccountRoles/);
+  }, 30_000);
+
+  it("cannot replace its own agent-signer", async () => {
+    const write = send(await keyA(), {
+      ...resolverWrite(a.resolver),
+      functionName: "setText",
+      args: [dnsEncode(a.name), TEXT_KEYS.SIGNER, "0x00"],
+    });
+    await expect(write).rejects.toThrow(/EACUnauthorizedAccountRoles/);
+  }, 30_000);
+
+  it("cannot write agent B's endpoint", async () => {
+    const write = send(await keyA(), {
+      ...resolverWrite(b.resolver),
+      functionName: "setText",
+      args: [dnsEncode(b.name), TEXT_KEYS.ENDPOINT_MCP, "https://evil.example/mcp"],
+    });
+    await expect(write).rejects.toThrow(/EACUnauthorizedAccountRoles/);
+  }, 30_000);
+
+  it("cannot pass its endpoint permission on to another key", async () => {
+    const setter = encodeFunctionData({
+      abi: permissionedResolverAbi,
+      functionName: "setText",
+      args: ["0x", TEXT_KEYS.ENDPOINT_MCP, ""],
+    });
+    const write = send(await keyA(), {
+      ...resolverWrite(a.resolver),
+      functionName: "grantSetterRoles",
+      args: [setter, KEY_B],
+    });
+    await expect(write).rejects.toThrow(/EAC(UnauthorizedAccountRoles|CannotGrantRoles)/);
   }, 30_000);
 });
