@@ -7,7 +7,7 @@ import { dnsEncode } from "../dns.js";
 import { encodeEvmAddress } from "../erc7930.js";
 import { COMPANY_RESOLVER_ROOT, RESOLVER_ROLES, TEXT_KEYS, textKeyResource } from "../roles.js";
 import { companyAccount, randomSalt } from "./company.js";
-import { type AdminClients, send } from "./send.js";
+import { type AdminClients, pinnedRead, send } from "./send.js";
 
 export type CreateAgentOptions = {
   deployments: Deployments;
@@ -67,7 +67,9 @@ export async function createAgent(
     args: [label, zeroAddress, zeroAddress, predicted, 0n, maxUint64],
   } as const;
   try {
-    await clients.publicClient.simulateContract({ ...registerCall, account: company });
+    await pinnedRead(clients.publicClient, (blockNumber) =>
+      clients.publicClient.simulateContract({ ...registerCall, account: company, blockNumber }),
+    );
   } catch (cause) {
     throw new Error(`createAgent: ${label} cannot be registered in ${registry}`, { cause });
   }
@@ -139,15 +141,16 @@ export async function retireAgent(
     args: [calls],
   });
 
-  const { blockNumber } = await clients.publicClient.getTransactionReceipt({ hash });
   for (const resource of [endpointResource, 0n]) {
-    const left = await clients.publicClient.readContract({
-      address: opts.resolver,
-      abi: permissionedResolverAbi,
-      functionName: "roles",
-      args: [resource, opts.endpointKey],
-      blockNumber,
-    });
+    const left = await pinnedRead(clients.publicClient, (blockNumber) =>
+      clients.publicClient.readContract({
+        address: opts.resolver,
+        abi: permissionedResolverAbi,
+        functionName: "roles",
+        args: [resource, opts.endpointKey],
+        blockNumber,
+      }),
+    );
     if (left !== 0n) {
       throw new Error(
         `retireAgent: ${opts.endpointKey} still holds roles 0x${left.toString(16)} on resource ${resource}`,
