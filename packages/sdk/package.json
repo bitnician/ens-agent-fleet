@@ -1,0 +1,17 @@
+{
+  "name": "@fleet/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Client: resolve an agent through ENS and verify its endpoint",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "viem": "^2.58.8"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@fleet/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Server: answer endpoint-proof challenges with the identity key",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fleet/sdk": "workspace:*",
+    "viem": "^2.58.8"
+  }
+}

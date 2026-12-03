@@ -1,0 +1,14 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+libs = ["lib"]
+out = "out"
+evm_version = "cancun"
+via_ir = true
+optimizer = true
+remappings = ["forge-std/=lib/forge-std/src/"]
+fs_permissions = [{ access = "read", path = "../deployments" }]
+
+[rpc_endpoints]
+sepolia = "${SEPOLIA_RPC}"
