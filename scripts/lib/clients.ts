@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { getDeployments } from "@fleet/sdk";
 import { type AdminClients, waitForChainTime } from "@fleet/sdk/admin";
 import {
+  type Account,
   createPublicClient,
   createTestClient,
   createWalletClient,
@@ -56,5 +57,10 @@ export async function connect(rpcOverride?: string) {
   const clients: AdminClients = { publicClient, walletClient };
   /** Etherscan link on live runs; fork hashes exist only on the fork. */
   const txLink = (hash: Hash) => (live ? `https://sepolia.etherscan.io/tx/${hash}` : `${hash} (fork)`);
-  return { clients, deployments: getDeployments(sepolia.id), live, waitForCommitment, txLink };
+  /** Clients acting as another key (e.g. an agent's endpoint key) on the same RPC. */
+  const clientsFor = (other: Account): AdminClients => ({
+    publicClient,
+    walletClient: createWalletClient({ account: other, chain: sepolia, transport }),
+  });
+  return { clients, deployments: getDeployments(sepolia.id), live, waitForCommitment, txLink, clientsFor };
 }

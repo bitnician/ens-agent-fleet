@@ -9,7 +9,8 @@
     "setup-company": "tsx --env-file-if-exists=../.env setup-company.ts",
     "create-agent": "tsx --env-file-if-exists=../.env create-agent.ts",
     "retire-agent": "tsx --env-file-if-exists=../.env retire-agent.ts",
-    "gen-agent-keys": "tsx gen-agent-keys.ts"
+    "gen-agent-keys": "tsx gen-agent-keys.ts",
+    "prove-endpoint-key": "tsx --env-file-if-exists=../.env prove-endpoint-key.ts"
   },
   "dependencies": {
     "@fleet/sdk": "workspace:*",
