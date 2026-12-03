@@ -6,6 +6,7 @@ import { getDeployments } from "./deployments.js";
 import { dnsEncode } from "./dns.js";
 import { decodeEvmAddress } from "./erc7930.js";
 import { TEXT_KEYS } from "./roles.js";
+import { retryWhileBlockMissing } from "./rpc.js";
 
 /** A name that fails a verifier rule. `reason` is shown to users as is. */
 export class AgentRejected extends Error {
@@ -22,13 +23,15 @@ export class AgentRejected extends Error {
  */
 export async function ownResolver(client: PublicClient, name: string, blockNumber: bigint): Promise<Address> {
   const { universalResolver } = getDeployments(await client.getChainId()).ens;
-  const [resolver, , offset] = await client.readContract({
-    address: universalResolver,
-    abi: universalResolverAbi,
-    functionName: "findResolver",
-    args: [dnsEncode(name)],
-    blockNumber,
-  });
+  const [resolver, , offset] = await retryWhileBlockMissing(() =>
+    client.readContract({
+      address: universalResolver,
+      abi: universalResolverAbi,
+      functionName: "findResolver",
+      args: [dnsEncode(name)],
+      blockNumber,
+    }),
+  );
   if (resolver === zeroAddress) throw new AgentRejected(`${name} has no resolver`);
   if (offset !== 0n) throw new AgentRejected(`${name} has no resolver of its own (it inherits a parent's)`);
   return resolver;
@@ -62,7 +65,8 @@ export async function resolveAgent(
   const ensName = normalize(name);
   // cacheTime 0: viem caches the block number for a few seconds, which could hide a fresh revocation.
   const block = blockNumber ?? (await client.getBlockNumber({ cacheTime: 0 }));
-  const read = (key: string) => client.getEnsText({ name: ensName, key, blockNumber: block }).then((v) => v ?? "");
+  const read = (key: string) =>
+    retryWhileBlockMissing(() => client.getEnsText({ name: ensName, key, blockNumber: block })).then((v) => v ?? "");
   const [resolver, endpoint, signerRaw, context, ...extra] = await Promise.all([
     ownResolver(client, ensName, block),
     read(TEXT_KEYS.ENDPOINT_MCP),
@@ -103,7 +107,9 @@ export async function listAgents(
   const company = normalize(companyName);
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   await ownResolver(client, company, blockNumber);
-  const raw = await client.getEnsText({ name: company, key: TEXT_KEYS.DIRECTORY, blockNumber });
+  const raw = await retryWhileBlockMissing(() =>
+    client.getEnsText({ name: company, key: TEXT_KEYS.DIRECTORY, blockNumber }),
+  );
   const labels = [
     ...new Set(
       (raw ?? "")

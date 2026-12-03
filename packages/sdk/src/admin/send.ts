@@ -9,6 +9,7 @@ import type {
   PublicClient,
   WalletClient,
 } from "viem";
+import { retryWhileBlockMissing } from "../rpc.js";
 
 /** The clients every admin function takes. The wallet client's account signs and pays. */
 export type AdminClients = { publicClient: PublicClient; walletClient: WalletClient };
@@ -30,8 +31,6 @@ export type ContractCall<abi extends Abi, fn extends ContractFunctionName<abi, M
 const lastBlock = new WeakMap<object, bigint>();
 const nextNonce = new WeakMap<object, Map<string, number>>();
 
-const NOT_YET = /header not found|unknown block|block not found|could not be found|cannot query|after last accepted/i;
-
 /**
  * Runs `read` at the node's head, but never below the block of this client's last receipt (a time-dependent call such
  * as a commit-reveal must see a fresh timestamp, so it is not pinned to the old block itself). Retries while the
@@ -45,14 +44,7 @@ export async function pinnedRead<T>(
   const head = await publicClient.getBlockNumber({ cacheTime: 0 });
   const floor = lastBlock.get(publicClient) ?? 0n;
   const blockNumber = head > floor ? head : floor;
-  for (let i = 1; ; i++) {
-    try {
-      return await read(blockNumber);
-    } catch (e) {
-      if (i >= tries || !NOT_YET.test(String(e))) throw e;
-      await new Promise((r) => setTimeout(r, delayMs));
-    }
-  }
+  return retryWhileBlockMissing(() => read(blockNumber), { tries, delayMs });
 }
 
 /** The account's next nonce: the node's count, but never below what this process already sent. */
