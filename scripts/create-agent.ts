@@ -4,6 +4,7 @@
 import { attachSubregistry, createAgent } from "@fleet/sdk/admin";
 import { type Address, getAddress, isAddress } from "viem";
 import { connect, scriptArgs } from "./lib/clients.js";
+import { createUnder } from "./lib/nested.js";
 import { type AgentRecord, readProject, saveProject } from "./lib/project.js";
 
 const args = scriptArgs({
@@ -26,41 +27,56 @@ if (agents[key] && !agents[key].retired) throw new Error(`${key} already exists 
 
 let registry = company.registry;
 let parentName = company.name;
+let parent: AgentRecord | undefined;
 if (args.parent) {
-  const parent = agents[args.parent];
+  parent = agents[args.parent];
   if (!parent || parent.retired) throw new Error(`parent ${args.parent} is not an active agent`);
-  if (!parent.subregistry) {
-    const parentRegistry = parent.registry ?? company.registry;
-    const sub = await attachSubregistry(clients, { deployments, parentRegistry, label: args.parent });
-    console.log(`child registry ${sub.registry} under ${parent.name}`);
-    for (const [step, hash] of Object.entries(sub.hashes)) console.log(`  ${step} ${txLink(hash)}`);
-    parent.subregistry = sub.registry;
-    saveProject(live, (p) => ({ ...p, agents: { ...p.agents, [args.parent as string]: parent } }));
-  }
-  registry = parent.subregistry;
+  registry = parent.subregistry ?? parent.registry ?? company.registry;
   parentName = parent.name;
 }
 
-const agent = await createAgent(clients, {
-  deployments,
+const { agent, attached } = await createUnder({
   registry,
-  companyName: parentName,
-  label,
-  context,
-  identity: getAddress(identity),
-  endpointKey: getAddress(endpointKey),
+  needsSubregistry: parent !== undefined && !parent.subregistry,
+  attach: async () => {
+    const sub = await attachSubregistry(clients, {
+      deployments,
+      parentRegistry: registry,
+      label: args.parent as string,
+    });
+    console.log(`child registry ${sub.registry} under ${parentName}`);
+    for (const [step, hash] of Object.entries(sub.hashes)) console.log(`  ${step} ${txLink(hash)}`);
+    return sub.registry;
+  },
+  create: async (target) => {
+    const created = await createAgent(clients, {
+      deployments,
+      registry: target,
+      companyName: parentName,
+      label,
+      context,
+      identity: getAddress(identity),
+      endpointKey: getAddress(endpointKey),
+    });
+    console.log(`created ${created.name}, resolver ${created.resolver}`);
+    for (const [step, hash] of Object.entries(created.hashes)) console.log(`  ${step} ${txLink(hash)}`);
+    return { ...created, registry: target };
+  },
+  save: ({ agent: created, attached: sub }) => {
+    const record: AgentRecord = {
+      name: created.name,
+      resolver: created.resolver,
+      identity: getAddress(identity),
+      endpointKey: getAddress(endpointKey),
+      ...(args.parent ? { registry: created.registry } : {}),
+    };
+    const updates: Record<string, AgentRecord> = { [key]: record };
+    if (parent && sub) updates[args.parent as string] = { ...parent, subregistry: sub };
+    saveProject(live, (p) => ({ ...p, agents: { ...p.agents, ...updates } }));
+  },
 });
-console.log(`created ${agent.name}, resolver ${agent.resolver}`);
-for (const [step, hash] of Object.entries(agent.hashes)) console.log(`  ${step} ${txLink(hash)}`);
-
-const record: AgentRecord = {
-  name: agent.name,
-  resolver: agent.resolver,
-  identity: getAddress(identity),
-  endpointKey: getAddress(endpointKey),
-  ...(args.parent ? { registry } : {}),
-};
-saveProject(live, (p) => ({ ...p, agents: { ...p.agents, [key]: record } }));
+if (attached) console.log(`saved child registry ${attached} together with ${agent.name}`);
+const record = readProject(live).agents?.[key] as AgentRecord;
 
 // Invariant: no two names share a resolver. Checked through the Universal Resolver, as clients see it.
 const universalResolverAddress = deployments.ens.universalResolver;
