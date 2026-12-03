@@ -88,3 +88,45 @@ export async function resolveAgent(
     blockNumber: block,
   };
 }
+
+export type ListedAgent = { name: string } & ({ agent: ResolvedAgent } | { rejected: string });
+
+/**
+ * Lists the agents named in the company's `agent-directory`, each resolved with resolveAgent at one shared block. An
+ * entry that fails a verifier rule stays in the list with its reason, so a dashboard can show it as untrusted.
+ */
+export async function listAgents(
+  client: PublicClient,
+  companyName: string,
+  { keys }: { keys?: string[] } = {},
+): Promise<{ company: string; blockNumber: bigint; agents: ListedAgent[] }> {
+  const company = normalize(companyName);
+  const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
+  await ownResolver(client, company, blockNumber);
+  const raw = await client.getEnsText({ name: company, key: TEXT_KEYS.DIRECTORY, blockNumber });
+  const labels = [
+    ...new Set(
+      (raw ?? "")
+        .split(",")
+        .map((l) => l.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const agents = await Promise.all(
+    labels.map(async (label): Promise<ListedAgent> => {
+      let name = `${label}.${company}`;
+      try {
+        name = normalize(name);
+      } catch {
+        return { name, rejected: "not a valid ENS name" };
+      }
+      try {
+        return { name, agent: await resolveAgent(client, name, { keys, blockNumber }) };
+      } catch (e) {
+        if (e instanceof AgentRejected) return { name, rejected: e.reason };
+        throw e;
+      }
+    }),
+  );
+  return { company, blockNumber, agents };
+}
