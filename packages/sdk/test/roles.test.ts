@@ -21,10 +21,10 @@ describe("roles", () => {
     expect(adminOf(RESOLVER_ROLES.SET_TEXT)).toBe(1n << 132n);
   });
 
-  it("company registry root holds the five registry roles and their admins, not UNREGISTER", () => {
-    const base = 0x1110101n; // REGISTRAR, SET_PARENT, RENEW, SET_SUBREGISTRY, SET_RESOLVER
+  it("company registry root holds six registry roles, UNREGISTER included, and their admins", () => {
+    const base = 0x1111101n; // REGISTRAR, SET_PARENT, UNREGISTER, RENEW, SET_SUBREGISTRY, SET_RESOLVER
     expect(COMPANY_REGISTRY_ROOT).toBe(base | (base << 128n));
-    expect(COMPANY_REGISTRY_ROOT & REGISTRY_ROLES.UNREGISTER).toBe(0n);
+    expect(COMPANY_REGISTRY_ROOT & REGISTRY_ROLES.UNREGISTER).toBe(REGISTRY_ROLES.UNREGISTER);
   });
 
   it("company resolver root holds every setter, UPGRADE, and their admins", () => {

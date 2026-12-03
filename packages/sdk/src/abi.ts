@@ -25,6 +25,7 @@ export const userRegistryAbi = parseAbi([
   "function initialize((address account, uint256 roleBitmap)[] grants)",
   "function register(string label, address owner, address registry, address resolver, uint256 roleBitmap, uint64 expiry) returns (uint256)",
   "function setParent(address parent, string label)",
+  "function unregister(uint256 anyId)",
   "function setResolver(uint256 anyId, address resolver)",
   "function setSubregistry(uint256 anyId, address registry)",
   "function getResolver(string label) view returns (address)",
