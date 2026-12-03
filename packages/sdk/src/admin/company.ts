@@ -40,6 +40,7 @@ const ONE_YEAR = 365n * 24n * 3600n;
 
 /**
  * Registers `<label>.eth` with `registry` as its subregistry, then sets the registry's canonical parent.
+ * The company account receives the name as an ERC-1155 token: it must be an EOA or a contract that accepts ERC-1155.
  * Pays in the deployments' MockUSDC (testnets: public mint). Commit-reveal: `waitForCommitment(minAge)` must return
  * once `minAge` seconds have passed on chain (scripts sleep; fork tests warp time).
  */

@@ -53,6 +53,9 @@ export const permissionedResolverAbi = parseAbi([
 export const ethRegistrarAbi = parseAbi([
   // Selector 0x6be614e3, observed in a fork revert of register() made too soon after commit().
   "error CommitmentTooNew(bytes32 commitment, uint64 validFrom, uint64 blockTimestamp)",
+  // The name is minted as an ERC-1155 token: the owner must be an EOA or accept ERC-1155 (a Safe does). Seen on a fork
+  // with an EIP-7702-delegated owner.
+  "error ERC1155InvalidReceiver(address receiver)",
   "function makeCommitment(string label, address owner, bytes32 secret, address subregistry, address resolver, uint64 duration, bytes32 referrer) view returns (bytes32)",
   "function commit(bytes32 commitment)",
   "function register(string label, address owner, bytes32 secret, address subregistry, address resolver, uint64 duration, address paymentToken, bytes32 referrer) returns (uint256)",
