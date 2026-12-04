@@ -14,10 +14,7 @@ import { publicClient } from "@/lib/chain";
 import { readMatrix, type PermissionMatrix } from "@/lib/matrix";
 import { readTarget, type RegistryEntry, toTarget } from "@/lib/namespace";
 import { hasRole, ROLE_OFFSETS } from "@/lib/roles";
-import { useWallet } from "@/lib/wallet";
-
 export function RecordRoleForm({ disabled, defaultName }: { disabled: boolean; defaultName?: string }) {
-  const wallet = useWallet();
   const [name, setName] = useState(defaultName ?? "");
   const [key, setKey] = useState<string>(TEXT_KEYS.ENDPOINT_MCP);
   const [accountInput, setAccountInput] = useState("");
