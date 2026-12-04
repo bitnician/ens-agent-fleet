@@ -88,6 +88,42 @@
         },
         "replacedAt": "2026-12-03T20:13:51.693Z"
       }
-    ]
+    ],
+    "attackDemo": {
+      "company": {
+        "name": "sharedfleet.eth",
+        "label": "sharedfleet",
+        "registry": "0x1c066660B5516686f2b39de1C25504F3CF087821"
+      },
+      "shared": {
+        "resolver": "0x432C606D6c73c5D771730441B669f00FEe21E0FF",
+        "agents": {
+          "shared-a": {
+            "name": "shared-a.sharedfleet.eth",
+            "endpointKey": "0x356f626EE17840BA97579cb1df41577A94ea25F5"
+          },
+          "shared-b": {
+            "name": "shared-b.sharedfleet.eth",
+            "endpointKey": "0xce65F3BFf9EC87Aa2733db85E9f6B86EaCc337AD"
+          }
+        }
+      },
+      "isolated": {
+        "agents": {
+          "iso-a": {
+            "name": "iso-a.sharedfleet.eth",
+            "resolver": "0x53430a4Cc0272C3B3d1f781Ecb5B5167e1D06313",
+            "identity": "0x49647A7Bd3f582b0f8f4A6B72C567418C7Ca2fa0",
+            "endpointKey": "0x356f626EE17840BA97579cb1df41577A94ea25F5"
+          },
+          "iso-b": {
+            "name": "iso-b.sharedfleet.eth",
+            "resolver": "0x9c91c2aFD44d044628a0243FC47c57d3734C9418",
+            "identity": "0x60BbCA0c5dF7e9baC08Fa4a83B69B191a7736F2c",
+            "endpointKey": "0xce65F3BFf9EC87Aa2733db85E9f6B86EaCc337AD"
+          }
+        }
+      }
+    }
   }
 }
