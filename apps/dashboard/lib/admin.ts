@@ -33,13 +33,12 @@ import {
   setAgentDirectory,
 } from "@fleet/sdk/admin";
 import { company } from "@/lib/company";
-import { publicClient } from "@/lib/chain";
-import { isRegistryRoot } from "@/lib/owner";
+import { deployments, publicClient } from "@/lib/chain";
+import { isCompanyOwner, isRegistryRoot } from "@/lib/owner";
 import { getWalletClient, getWalletState, onSepolia } from "@/lib/wallet";
 import { readTarget, toTarget } from "@/lib/namespace";
 import { serializeDirectory } from "@/lib/directory";
 import { lastLabel } from "@/lib/namespace";
-import { deployments } from "@/lib/chain";
 
 export type { AdminClients };
 
@@ -80,9 +79,24 @@ export async function assertAdminAuthority(clients: AdminClients, opts?: { regis
   const account = clients.walletClient.account?.address;
   if (!account) throw new Error("no wallet account is connected");
   if (!onSepolia(getWalletState())) throw new Error("not on Sepolia: switch the wallet to Sepolia before sending");
-  const registry = opts?.registry ?? company.registry;
-  const ok = await isRegistryRoot(clients.publicClient, registry, account);
-  if (!ok) throw new Error(`not authorized: ${account} does not hold root on registry ${registry}`);
+
+  // Company owner: root on the company registry. Never a hard-coded address; never checks a stored label.
+  const companyOwner = await isCompanyOwner(clients.publicClient, account);
+
+  // Nested names: the child registry for this name. `or` per the safety rules. The parent ETH registry and a
+  // merely-passed registry are not authority for our actions; on-chain `send` simulation is the final backstop.
+  const nestedRegistry =
+    opts?.registry && opts.registry !== company.registry && !isEthRegistry(opts.registry) ? opts.registry : undefined;
+  const nestedRoot = nestedRegistry ? await isRegistryRoot(clients.publicClient, nestedRegistry, account) : false;
+
+  if (!companyOwner && !nestedRoot) {
+    throw new Error(`not authorized: ${account} does not hold company root or root on registry ${nestedRegistry ?? company.registry}`);
+  }
+}
+
+/** The ENS ETHRegistry is the parent of <company>.eth, not authority for our name/agent actions. */
+function isEthRegistry(registry: Address): boolean {
+  return registry.toLowerCase() === deployments.ens.ethRegistry.toLowerCase();
 }
 
 /** Thin wrapper over `send`, with the authority re-check immediately before sending. Nothing is signed silently. */
