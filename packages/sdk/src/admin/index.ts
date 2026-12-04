@@ -5,5 +5,6 @@ export * from "./company.js";
 export * from "./directory.js";
 export * from "./invariant.js";
 export * from "./send.js";
+export * from "./shared.js";
 export * from "./subregistry.js";
 export * from "./wait.js";
