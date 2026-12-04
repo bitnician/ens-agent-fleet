@@ -56,16 +56,13 @@ export function RotateEndpointKey({ disabled, defaultName }: { disabled: boolean
 
   async function reread(resolver: Address, registry: Address) {
     if (!account) return;
-    const accounts = [
-      { address: account, label: "connected wallet" },
-      { address: getAddress(oldKey.trim()), label: "old endpoint key" },
-      { address: getAddress(newKey.trim()), label: "new endpoint key" },
-    ];
+    const oldAccount = { address: getAddress(oldKey.trim()), label: "old endpoint key" };
+    const newAccount = { address: getAddress(newKey.trim()), label: "new endpoint key" };
     const target = toTarget(nameTrimmed);
     const base = { name: target.name, label: target.label, registry, resolver, subregistry: zeroAddress };
     const [oldMatrix, newMatrix] = await Promise.all([
-      readMatrix(publicClient, base, [accounts[1]!], [KEY]),
-      readMatrix(publicClient, base, [accounts[2]!], [KEY]),
+      readMatrix(publicClient, base, [oldAccount], [KEY]),
+      readMatrix(publicClient, base, [newAccount], [KEY]),
     ]);
     setAfter({ oldKey: oldMatrix, newKey: newMatrix });
   }

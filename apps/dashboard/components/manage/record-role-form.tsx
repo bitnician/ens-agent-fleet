@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { type Address, getAddress, isAddress, zeroAddress } from "viem";
 import { ConfirmTransaction } from "@/components/manage/confirm-transaction";
 import { useAdminAction } from "@/components/manage/use-admin-action";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { grantRecordRole, revokeRecordRole } from "@/lib/admin";
 import { publicClient } from "@/lib/chain";
@@ -111,14 +112,14 @@ export function RecordRoleForm({ disabled, defaultName }: { disabled: boolean; d
           and SET_SUBREGISTRY are never granted here. <code className="font-mono">grantRoles</code> always reverts on this
           ENSv2 version.
         </p>
-        <div className="flex gap-2" role="radiogroup" aria-label="Grant or revoke">
-          <button type="button" role="radio" aria-checked={mode === "grant"} onClick={() => setMode("grant")} className={`rounded-full px-3 py-1 text-xs font-semibold ${mode === "grant" ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+        <fieldset className="flex gap-2" aria-label="Grant or revoke">
+          <Button type="button" variant={mode === "grant" ? "default" : "outline"} size="sm" aria-pressed={mode === "grant"} onClick={() => setMode("grant")}>
             Grant
-          </button>
-          <button type="button" role="radio" aria-checked={mode === "revoke"} onClick={() => setMode("revoke")} className={`rounded-full px-3 py-1 text-xs font-semibold ${mode === "revoke" ? "bg-destructive/10 text-destructive" : "bg-muted"}`}>
+          </Button>
+          <Button type="button" variant={mode === "revoke" ? "destructive" : "outline"} size="sm" aria-pressed={mode === "revoke"} onClick={() => setMode("revoke")}>
             Revoke
-          </button>
-        </div>
+          </Button>
+        </fieldset>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block">
             <span className="text-xs font-semibold text-muted-foreground">Name</span>
