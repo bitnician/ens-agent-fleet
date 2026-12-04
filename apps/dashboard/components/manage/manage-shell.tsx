@@ -5,6 +5,7 @@ import { AddressLink } from "@/components/hex";
 import { Activity } from "@/components/manage/activity";
 import { Overview } from "@/components/manage/overview";
 import { Permissions } from "@/components/manage/permissions";
+import { SetTextForm } from "@/components/manage/set-text-form";
 import { useOverview } from "@/components/manage/use-overview";
 import { useOwnerState } from "@/components/manage/use-owner";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ export function ManageShell() {
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const owner = useOwnerState(account);
+  const canAct = owner.status === "owner" && onSepolia(wallet);
   const { list, overview } = useOverview();
   const disconnected =
     wallet.status === "detecting" ||
@@ -48,6 +50,18 @@ export function ManageShell() {
       <Overview list={list} overview={overview} />
 
       <Permissions />
+
+      <section className="space-y-4" aria-labelledby="actions-heading">
+        <h2 id="actions-heading" className="text-2xl font-extrabold tracking-tight">
+          Actions
+        </h2>
+        {!canAct && (
+          <p className="text-sm text-muted-foreground">
+            Connect the company owner wallet on {chain.name} to enable actions. Reading stays available.
+          </p>
+        )}
+        <SetTextForm disabled={!canAct} />
+      </section>
 
       <Activity />
     </div>

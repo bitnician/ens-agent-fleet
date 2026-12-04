@@ -1,6 +1,13 @@
 // Owner-side writes: a thin, authority-checked wrapper over @fleet/sdk/admin `send`, plus readable errors.
 // Every write is simulated first (a revert throws; nothing is broadcast), then signed by the connected
 // injected wallet on Sepolia. Authority is read on chain immediately before sending; never a hard-coded owner.
+import {
+  decodeEvmAddress,
+  dnsEncode,
+  encodeEvmAddress,
+  permissionedResolverAbi,
+  TEXT_KEYS,
+} from "@fleet/sdk";
 import type {
   Abi,
   Address,
@@ -9,15 +16,19 @@ import type {
   Hash,
   WalletClient,
 } from "viem";
+import { getAddress, zeroAddress } from "viem";
+import { normalize } from "viem/ens";
 import {
   type AdminClients,
   type ContractCall,
+  pinnedRead,
   send,
 } from "@fleet/sdk/admin";
 import { company } from "@/lib/company";
 import { publicClient } from "@/lib/chain";
 import { isRegistryRoot } from "@/lib/owner";
 import { getWalletClient, getWalletState, onSepolia } from "@/lib/wallet";
+import { readTarget, toTarget } from "@/lib/namespace";
 
 export type { AdminClients };
 
@@ -198,4 +209,106 @@ function pushFields(parts: string[], obj: Record<string, unknown>): void {
   }
   const meta = obj.metaMessages;
   if (Array.isArray(meta)) parts.push(meta.filter((m): m is string => typeof m === "string").join("\n"));
+}
+
+// --- Set a text record -----------------------------------------------------------------------------
+
+/** Record keys with extra validation. */
+export const ENDPOINT_MCP_KEY = TEXT_KEYS.ENDPOINT_MCP;
+export const SIGNER_KEY = TEXT_KEYS.SIGNER;
+
+/**
+ * Validates a text-record key/value before sending. Key must be a non-empty trimmed string. Empty value clears.
+ * `agent-endpoint[mcp]` non-empty must be a valid https URL. `agent-signer` non-empty must be ERC-7930
+ * (encodeEvmAddress output) with a chain reference. Pure; tested.
+ */
+export function validateTextRecord(key: string, value: string): void {
+  if (typeof key !== "string" || key.length === 0) throw new Error("a text record key is required");
+  if (key !== key.trim()) throw new Error("the record key must not have leading or trailing whitespace");
+  if (key.includes("\n") || key.includes("\r")) throw new Error("the record key must not contain newlines");
+  if (value === "") return; // empty string clears the record
+  if (key === TEXT_KEYS.ENDPOINT_MCP && !isHttpsUrl(value)) {
+    throw new Error("agent-endpoint[mcp] must be a valid https:// URL (or empty to clear)");
+  }
+  if (key === TEXT_KEYS.SIGNER) {
+    try {
+      decodeEvmAddress(value);
+    } catch {
+      throw new Error("agent-signer must be an ERC-7930 interoperable address (encodeEvmAddress); empty clears");
+    }
+  }
+}
+
+/** True for a well-formed https URL. */
+export function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Generic owner action: setText(dnsName, key, value) on `resolver`. Validates the key/value, re-checks authority
+ * immediately before sending (registry = the registry holding `name`'s own entry, default company registry),
+ * then RE-READS the record from chain after the receipt (pinned to a block at/after it; retried). Never optimistic.
+ */
+export async function setAgentText(
+  clients: AdminClients,
+  resolver: Address,
+  name: string,
+  key: string,
+  value: string,
+  opts?: { registry?: Address },
+): Promise<{ hash: Hash; key: string; value: string; name: string; resolver: Address }> {
+  validateTextRecord(key, value);
+  const ensName = normalize(name);
+  const registry = opts?.registry ?? company.registry;
+  await assertAdminAuthority(clients, { registry });
+  const { hash } = await send(clients, {
+    address: resolver,
+    abi: permissionedResolverAbi,
+    functionName: "setText",
+    args: [dnsEncode(ensName), key, value],
+  });
+  // The owner re-check ran before send; re-read after the receipt. `send` already pinned reads >= this block.
+  const reread = await readTextPinned(clients.publicClient, ensName, key);
+  return { hash, key, value: reread, name: ensName, resolver };
+}
+
+/**
+ * Sets `agent-signer` to the ERC-7930 encoding of `address` (chain = the dashboard's chain). Empty address clears.
+ * Finds the name's own resolver; re-checks owner; re-reads after the receipt.
+ */
+export async function setAgentSigner(
+  clients: AdminClients,
+  name: string,
+  address: Address | "",
+  opts?: { registry?: Address; resolver?: Address },
+): Promise<{ hash: Hash; value: string; name: string; resolver: Address }> {
+  const ensName = normalize(name);
+  const own = await resolveOwn(clients, ensName);
+  const resolver = opts?.resolver ?? own.resolver;
+  let value = "";
+  if (address !== "") {
+    const chainId = await clients.publicClient.getChainId();
+    value = encodeEvmAddress(chainId, getAddress(address));
+  }
+  const result = await setAgentText(clients, resolver, ensName, TEXT_KEYS.SIGNER, value, {
+    registry: opts?.registry ?? own.registry,
+  });
+  return { hash: result.hash, value: result.value, name: result.name, resolver: result.resolver };
+}
+
+/** Re-read a text record at a fresh block no older than `send`'s last mined tx; retried while a node lags. */
+async function readTextPinned(clientPub: typeof publicClient, name: string, key: string): Promise<string> {
+  const value = await pinnedRead(clientPub, (blockNumber) => clientPub.getEnsText({ name, key, blockNumber }));
+  return value ?? "";
+}
+
+/** The name's own resolver + registry from its registry entry (not an inherited resolver). */
+async function resolveOwn(clients: AdminClients, name: string): Promise<{ resolver: Address; registry: Address }> {
+  const entry = await readTarget(clients.publicClient, toTarget(name));
+  if (entry.resolver === zeroAddress) throw new Error(`${name} has no resolver of its own`);
+  return { resolver: entry.resolver, registry: entry.registry };
 }
