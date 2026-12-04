@@ -25,12 +25,14 @@ import {
   type ContractCall,
   pinnedRead,
   send,
+  setAgentDirectory,
 } from "@fleet/sdk/admin";
 import { company } from "@/lib/company";
 import { publicClient } from "@/lib/chain";
 import { isRegistryRoot } from "@/lib/owner";
 import { getWalletClient, getWalletState, onSepolia } from "@/lib/wallet";
 import { readTarget, toTarget } from "@/lib/namespace";
+import { serializeDirectory } from "@/lib/directory";
 
 export type { AdminClients };
 
@@ -354,4 +356,27 @@ export async function rotateEndpointKey(
     args: [[revoke, grant]],
   });
   return { hash, resolver: opts.resolver, oldKey, newKey, key };
+}
+
+// --- Agent directory -------------------------------------------------------------------------------
+
+/**
+ * Replaces `agent-directory` on `resolver` (the company name's own resolver) with `labels`, in one tx, via
+ * @fleet/sdk/admin `setAgentDirectory`. Validated (normalized, no dups, no trailing comma); re-checks owner;
+ * re-reads the value after the receipt.
+ */
+export async function updateAgentDirectory(
+  clients: AdminClients,
+  opts: { resolver: Address; companyName: string; labels: readonly string[]; registry?: Address },
+): Promise<{ hash: Hash; labels: string[]; value: string }> {
+  const value = serializeDirectory(opts.labels); // throws on bad label / dup
+  const labels = value === "" ? [] : value.split(",");
+  const registry = opts.registry ?? company.registry;
+  await assertAdminAuthority(clients, { registry });
+  const { hash } = await setAgentDirectory(clients, { resolver: opts.resolver, companyName: opts.companyName, agents: labels });
+  // re-read after receipt
+  const reread = await pinnedRead(clients.publicClient, (blockNumber) =>
+    clients.publicClient.getEnsText({ name: opts.companyName, key: TEXT_KEYS.DIRECTORY, blockNumber }),
+  );
+  return { hash, labels, value: reread ?? "" };
 }
