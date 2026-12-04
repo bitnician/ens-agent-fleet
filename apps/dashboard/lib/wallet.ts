@@ -153,6 +153,11 @@ export function disconnect(): void {
   emit({ status: "disconnected" });
 }
 
+/** Current wallet state, for non-React callers (e.g. the transaction runner's re-checks). */
+export function getWalletState(): WalletState {
+  return state;
+}
+
 /** A wallet client for the connected account, for the Phase B transaction runner. */
 export function getWalletClient() {
   const injected = provider();
