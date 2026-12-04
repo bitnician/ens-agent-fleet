@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { AddressLink } from "@/components/hex";
+import { Overview } from "@/components/manage/overview";
+import { useOverview } from "@/components/manage/use-overview";
 import { useOwnerState } from "@/components/manage/use-owner";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,6 +17,7 @@ export function ManageShell() {
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const owner = useOwnerState(account);
+  const { list, overview } = useOverview();
   const disconnected =
     wallet.status === "detecting" ||
     wallet.status === "disconnected" ||
@@ -39,6 +42,8 @@ export function ManageShell() {
           Could not check the company registry: {owner.message}
         </p>
       )}
+
+      <Overview list={list} overview={overview} />
     </div>
   );
 }
