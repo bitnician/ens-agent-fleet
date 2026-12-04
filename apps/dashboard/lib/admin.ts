@@ -495,3 +495,54 @@ export async function createNestedAgent(
     hashes: { ...attached.hashes, ...created.hashes },
   };
 }
+
+// --- Grant / revoke a record role (SET_TEXT on a text key only) -------------------------------------
+
+/**
+ * Grant `account` SET_TEXT on a text-key resource via grantSetterRoles(setText("0x", key, ""), account).
+ * NEVER grants root, admin, UPGRADE, SET_RESOLVER, or SET_SUBREGISTRY. `grantRoles` is never used.
+ * Key must be non-empty; account must be an address; re-checks owner; caller re-reads the matrix.
+ */
+export async function grantRecordRole(
+  clients: AdminClients,
+  opts: { resolver: Address; key: string; account: Address; registry?: Address },
+): Promise<{ hash: Hash; key: string; account: Address }> {
+  const key = assertTextKey(opts.key);
+  const account = getAddress(opts.account);
+  const setter = encodeFunctionData({ abi: permissionedResolverAbi, functionName: "setText", args: ["0x", key, ""] });
+  await assertAdminAuthority(clients, { registry: opts.registry ?? company.registry });
+  const { hash } = await send(clients, {
+    address: opts.resolver,
+    abi: permissionedResolverAbi,
+    functionName: "grantSetterRoles",
+    args: [setter, account],
+  });
+  return { hash, key, account };
+}
+
+/**
+ * Revoke `account`'s SET_TEXT on a text-key resource via revokeRoles(textKeyResource(key), SET_TEXT, account).
+ * Re-checks owner; caller re-reads the matrix.
+ */
+export async function revokeRecordRole(
+  clients: AdminClients,
+  opts: { resolver: Address; key: string; account: Address; registry?: Address },
+): Promise<{ hash: Hash; key: string; account: Address }> {
+  const key = assertTextKey(opts.key);
+  const account = getAddress(opts.account);
+  await assertAdminAuthority(clients, { registry: opts.registry ?? company.registry });
+  const { hash } = await send(clients, {
+    address: opts.resolver,
+    abi: permissionedResolverAbi,
+    functionName: "revokeRoles",
+    args: [textKeyResource(key), RESOLVER_ROLES.SET_TEXT, account],
+  });
+  return { hash, key, account };
+}
+
+/** The grant editor only ever touches a text key; key must be non-empty. */
+function assertTextKey(key: string): string {
+  if (typeof key !== "string" || key.length === 0) throw new Error("a record key is required");
+  if (key !== key.trim()) throw new Error("the record key must not have leading or trailing whitespace");
+  return key;
+}
