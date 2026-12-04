@@ -21,23 +21,23 @@ export function ProofTrace({ states }: { states: RuleState[] }) {
       {states.map(({ rule, status, reason }, i) => (
         <li
           key={rule.id}
-          className="trace-row relative grid grid-cols-[2rem_1fr] gap-x-3 pb-5 last:pb-0"
+          className="trace-row relative grid grid-cols-[2rem_1fr] gap-x-3.5 pb-5 last:pb-0"
           style={{ animationDelay: `${i * 70}ms` }}
         >
           {i < states.length - 1 && (
             <span
               aria-hidden
               className={cn(
-                "absolute top-7 bottom-1 left-[0.9375rem] w-px",
-                status === "pass" ? "bg-pass/60" : "bg-border",
+                "absolute top-8 bottom-1 left-[0.9375rem] w-0.5 rounded-full",
+                status === "pass" ? "bg-pass/40" : "bg-border",
               )}
             />
           )}
           <span
             className={cn(
-              "relative z-10 mt-0.5 flex size-[1.875rem] items-center justify-center rounded-full border font-mono text-xs",
-              status === "pass" && "border-pass/50 bg-pass/10 text-pass",
-              status === "fail" && "border-fail bg-fail text-background",
+              "relative z-10 mt-0.5 flex size-8 items-center justify-center rounded-full border text-xs font-bold",
+              status === "pass" && "border-transparent bg-pass text-white",
+              status === "fail" && "border-transparent bg-fail text-white",
               (status === "skipped" || status === "unknown") && "border-border text-muted-foreground",
               status === "pending" && "animate-pulse border-border text-muted-foreground",
             )}
@@ -45,12 +45,14 @@ export function ProofTrace({ states }: { states: RuleState[] }) {
             {MARK[status] ?? i + 1}
           </span>
           <div className="min-w-0 pt-1">
-            <p className={cn("font-medium", status === "skipped" && "text-muted-foreground")}>
+            <p className={cn("font-semibold", status === "skipped" && "text-muted-foreground")}>
               {rule.title}
               <span className="sr-only"> ({LABEL[status]})</span>
             </p>
             {status === "fail" ? (
-              <p className="mt-1 font-mono text-sm break-words text-fail">{reason}</p>
+              <p className="mt-1.5 rounded-xl bg-fail/10 px-3 py-2 font-mono text-xs break-words text-[#b42318]">
+                {reason}
+              </p>
             ) : (
               <p className="mt-0.5 text-sm text-muted-foreground">{rule.detail}</p>
             )}

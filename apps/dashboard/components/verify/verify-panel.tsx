@@ -2,13 +2,15 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { AgentAvatar } from "@/components/agent-avatar";
+import { EnsName } from "@/components/ens-name";
 import { AddressLink } from "@/components/hex";
 import { RecordList } from "@/components/record-list";
+import { StatusPill } from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { deployments } from "@/lib/chain";
 import { ruleStates } from "@/lib/rules";
-import { cn } from "@/lib/utils";
 import { ProofTrace } from "./proof-trace";
 import { useVerify } from "./use-verify";
 
@@ -36,87 +38,95 @@ export function VerifyPanel() {
   const agent = result?.agent;
 
   return (
-    <div className="space-y-10">
-      <section className="max-w-2xl">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Verify an agent</h1>
-        <p className="mt-3 text-muted-foreground">
-          Reads the name on {deployments.chainId === 11155111 ? "Sepolia" : "chain"} through the ENS Universal Resolver,
-          sends the agent's server a fresh challenge, and checks the signature against the key published on ENS. Runs in
-          your browser: no wallet, no backend.
+    <div className="space-y-8">
+      <section>
+        <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">Verify an agent</h1>
+        <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
+          Type an agent's name. We read its records on {deployments.chainId === 11155111 ? "Sepolia" : "chain"}, send
+          its server a fresh challenge and check the signature against the key published on ENS. All in your browser: no
+          wallet, no backend.
         </p>
-        <form
-          className="mt-6 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            go(draft.trim());
-          }}
-        >
-          <Input
-            aria-label="Agent name"
-            placeholder="agent-a.agentfleet.eth"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            spellCheck={false}
-            autoCapitalize="none"
-            className="h-10 font-mono"
-          />
-          <Button type="submit" className="h-10 px-5" disabled={state.status === "running"}>
-            {state.status === "running" ? "Verifying" : "Verify"}
-          </Button>
-        </form>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex.name}
-              type="button"
-              onClick={() => go(ex.name)}
-              className="text-left font-mono text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+        <div className="surface mt-8 p-3 sm:p-4">
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              go(draft.trim());
+            }}
+          >
+            <Input
+              aria-label="Agent name"
+              placeholder="agent-a.agentfleet.eth"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              spellCheck={false}
+              autoCapitalize="none"
+              className="h-14 rounded-2xl border-transparent bg-muted px-5 font-mono text-base md:text-base"
+            />
+            <Button
+              type="submit"
+              className="h-14 rounded-2xl px-8 text-base font-bold"
+              disabled={state.status === "running"}
             >
-              {ex.name}
-              {ex.note && <span className="font-sans"> ({ex.note})</span>}
-            </button>
-          ))}
+              {state.status === "running" ? "Verifying" : "Verify"}
+            </Button>
+          </form>
+          <div className="mt-3 flex flex-wrap items-center gap-2 px-1 text-sm">
+            <span className="mr-1 font-semibold text-muted-foreground">Try</span>
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex.name}
+                type="button"
+                onClick={() => go(ex.name)}
+                className="rounded-full border border-border px-3 py-1 text-left font-medium transition-colors hover:border-primary/40 hover:bg-secondary hover:text-secondary-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {ex.name}
+                {ex.note && <span className="text-muted-foreground"> ({ex.note})</span>}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
       {state.status === "error" && (
-        <p className="border-l-2 border-fail pl-4 text-fail" role="alert">
+        <p className="rounded-2xl bg-fail/10 px-5 py-4 font-medium text-[#b42318]" role="alert">
           {state.message}
         </p>
       )}
 
       {(state.status === "running" || state.status === "done") && (
-        <section aria-live="polite" className="space-y-8">
-          <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-            <p className="font-mono text-xl break-all sm:text-2xl">{state.name}</p>
-            {result && (
-              <span
-                className={cn(
-                  "verdict self-start border-2 px-3 py-1 font-mono text-lg font-medium tracking-[0.2em] sm:self-auto",
-                  result.ok ? "border-pass text-pass" : "border-fail text-fail",
-                )}
-              >
-                {result.ok ? "VERIFIED" : "REJECTED"}
-              </span>
-            )}
-          </div>
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-            <ProofTrace key={`${state.name}-${run}-${state.status}`} states={ruleStates(result)} />
-            {agent && (
-              <div>
-                <h2 className="mb-3 text-sm text-muted-foreground">
-                  Read from ENS at block {agent.blockNumber.toString()}
+        <section aria-live="polite" className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div className="surface p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
+              <AgentAvatar name={state.name} size="lg" className="max-sm:size-14 max-sm:rounded-2xl max-sm:text-xl" />
+              <div className="min-w-0 flex-1 basis-48">
+                <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                  <EnsName name={state.name} />
                 </h2>
+                {agent?.context && <p className="mt-1 text-muted-foreground">{agent.context}</p>}
+              </div>
+              <div className="self-start">
+                <StatusPill status={result ? (result.ok ? "verified" : "rejected") : "running"} size="lg" />
+              </div>
+            </div>
+            {agent && (
+              <div className="mt-8 border-t border-border pt-6">
                 <RecordList
                   rows={[
-                    { key: "resolver", value: <AddressLink value={agent.resolver} /> },
-                    { key: "agent-signer", value: <AddressLink value={agent.signer.address} /> },
-                    { key: "agent-endpoint[mcp]", value: agent.endpoint ?? "" },
-                    { key: "agent-context", value: agent.context ?? "" },
+                    { key: "Resolver", value: <AddressLink value={agent.resolver} /> },
+                    { key: "Signer key", value: <AddressLink value={agent.signer.address} /> },
+                    { key: "MCP endpoint", value: agent.endpoint ?? "" },
                   ]}
                 />
+                <p className="mt-6 text-xs text-muted-foreground">
+                  Read from ENS at block {agent.blockNumber.toString()}
+                </p>
               </div>
             )}
+          </div>
+          <div className="surface p-6 sm:p-8">
+            <h2 className="mb-6 text-lg font-bold">Checks</h2>
+            <ProofTrace key={`${state.name}-${run}-${state.status}`} states={ruleStates(result)} />
           </div>
         </section>
       )}
