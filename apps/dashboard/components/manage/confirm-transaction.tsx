@@ -82,7 +82,7 @@ export function ConfirmTransaction({
           <span className="font-semibold">{contract.name}</span> <AddressLink value={contract.address} />
         </Row>
         <Row label="Function">
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{functionName}</code>
+          <code className="break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{functionName}</code>
         </Row>
         {args.length > 0 && (
           <Row label="Arguments">
