@@ -5,6 +5,7 @@ import { AddressLink } from "@/components/hex";
 import { Activity } from "@/components/manage/activity";
 import { Overview } from "@/components/manage/overview";
 import { Permissions } from "@/components/manage/permissions";
+import { RotateEndpointKey } from "@/components/manage/rotate-endpoint-key";
 import { SetTextForm } from "@/components/manage/set-text-form";
 import { useOverview } from "@/components/manage/use-overview";
 import { useOwnerState } from "@/components/manage/use-owner";
@@ -61,6 +62,7 @@ export function ManageShell() {
           </p>
         )}
         <SetTextForm disabled={!canAct} />
+        <RotateEndpointKey disabled={!canAct} />
       </section>
 
       <Activity />

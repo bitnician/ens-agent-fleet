@@ -6,7 +6,9 @@ import {
   dnsEncode,
   encodeEvmAddress,
   permissionedResolverAbi,
+  RESOLVER_ROLES,
   TEXT_KEYS,
+  textKeyResource,
 } from "@fleet/sdk";
 import type {
   Abi,
@@ -16,7 +18,7 @@ import type {
   Hash,
   WalletClient,
 } from "viem";
-import { getAddress, zeroAddress } from "viem";
+import { encodeFunctionData, getAddress, zeroAddress } from "viem";
 import { normalize } from "viem/ens";
 import {
   type AdminClients,
@@ -311,4 +313,45 @@ async function resolveOwn(clients: AdminClients, name: string): Promise<{ resolv
   const entry = await readTarget(clients.publicClient, toTarget(name));
   if (entry.resolver === zeroAddress) throw new Error(`${name} has no resolver of its own`);
   return { resolver: entry.resolver, registry: entry.registry };
+}
+
+// --- Rotate an agent endpoint key -------------------------------------------------------------------
+
+/**
+ * One `multicall` on the agent's resolver, atomically: revoke `oldKey`'s SET_TEXT on `agent-endpoint[mcp]`
+ * (resource textKeyResource(ENDPOINT_MCP)) and grant `newKey` SET_TEXT on that key via
+ * grantSetterRoles(setText("0x","agent-endpoint[mcp]",""), newKey). Re-checks owner immediately before sending.
+ * The caller re-reads the permission matrix afterward; nothing is optimistic. `grantRoles` is never used.
+ */
+export async function rotateEndpointKey(
+  clients: AdminClients,
+  opts: { resolver: Address; oldKey: Address; newKey: Address; registry?: Address },
+): Promise<{ hash: Hash; resolver: Address; oldKey: Address; newKey: Address; key: string }> {
+  const oldKey = getAddress(opts.oldKey);
+  const newKey = getAddress(opts.newKey);
+  if (oldKey === newKey) throw new Error("old and new endpoint keys are the same address");
+  const registry = opts.registry ?? company.registry;
+  const key = TEXT_KEYS.ENDPOINT_MCP;
+  const endpointResource = textKeyResource(key);
+
+  const revoke = encodeFunctionData({
+    abi: permissionedResolverAbi,
+    functionName: "revokeRoles",
+    args: [endpointResource, RESOLVER_ROLES.SET_TEXT, oldKey],
+  });
+  const setter = encodeFunctionData({ abi: permissionedResolverAbi, functionName: "setText", args: ["0x", key, ""] });
+  const grant = encodeFunctionData({
+    abi: permissionedResolverAbi,
+    functionName: "grantSetterRoles",
+    args: [setter, newKey],
+  });
+
+  await assertAdminAuthority(clients, { registry });
+  const { hash } = await send(clients, {
+    address: opts.resolver,
+    abi: permissionedResolverAbi,
+    functionName: "multicall",
+    args: [[revoke, grant]],
+  });
+  return { hash, resolver: opts.resolver, oldKey, newKey, key };
 }
