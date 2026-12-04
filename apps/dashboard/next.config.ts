@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Static export: the dashboard is plain files, every read goes from the browser to a public RPC.
+  output: "export",
   turbopack: {
     rules: {
       "*.css": {
