@@ -1,4 +1,5 @@
 // Plain-language access for one account, plus the "who can write X" summaries. Pure: no reads, easy to test.
+// ENSv2 effective access ORs root-resource roles with resource-specific roles, and setText checks resource(key).
 import { COMPANY_REGISTRY_ROOT, COMPANY_RESOLVER_ROOT } from "@fleet/sdk";
 import type { Address } from "viem";
 import {
@@ -25,9 +26,13 @@ export type AccessAccount = {
 export const accountLabels = (accounts: readonly AccessAccount[]): string =>
   accounts.length ? accounts.map((account) => account.label).join(", ") : "nobody";
 
-/** Who holds SET_TEXT on a text-key resource: the accounts that can write that record directly. */
+/** SET_TEXT at root applies to every key; SET_TEXT on the key resource applies to that key. */
+export const canWriteKey = (account: AccessAccount, key: string): boolean =>
+  hasRole(account.resolverRoles, ROLE_OFFSETS.SET_TEXT) || hasRole(account.keyRoles[key] ?? 0n, ROLE_OFFSETS.SET_TEXT);
+
+/** Who can write a record key: root SET_TEXT, or SET_TEXT on the key resource. */
 export const writers = (accounts: readonly AccessAccount[], key: string): AccessAccount[] =>
-  accounts.filter((account) => hasRole(account.keyRoles[key] ?? 0n, ROLE_OFFSETS.SET_TEXT));
+  accounts.filter((account) => canWriteKey(account, key));
 
 export const upgraders = (accounts: readonly AccessAccount[]): AccessAccount[] =>
   accounts.filter((account) => hasRole(account.resolverRoles, ROLE_OFFSETS.UPGRADE));
@@ -42,6 +47,7 @@ export function accessSummary(account: AccessAccount): string[] {
   const lines: string[] = [];
   const registryRoot = holdsAll(account.registryRoles, COMPANY_REGISTRY_ROOT);
   const resolverRoot = holdsAll(account.resolverRoles, COMPANY_RESOLVER_ROOT);
+  const setTextAtRoot = hasRole(account.resolverRoles, ROLE_OFFSETS.SET_TEXT);
 
   if (registryRoot) {
     lines.push("Root on the registry: can register, unregister, and change a name's resolver or subregistry.");
@@ -51,10 +57,13 @@ export function accessSummary(account: AccessAccount): string[] {
   }
 
   if (resolverRoot) {
-    lines.push("Root on the resolver at resource 0: holds every setter role and UPGRADE, and can grant any key role.");
+    lines.push(
+      "Root on the resolver at resource 0: every setter role and UPGRADE, can write any record key, and can grant or revoke roles.",
+    );
   } else {
     const chips = roleChips(account.resolverRoles, RESOLVER_ROLE_DEFS);
     if (chips.length) lines.push(`Resolver root: ${formatChips(chips)}.`);
+    if (setTextAtRoot) lines.push("Holds SET_TEXT at root: can write any record key.");
   }
 
   const keyLines = Object.entries(account.keyRoles).flatMap(([key, roles]) => {
@@ -63,10 +72,6 @@ export function accessSummary(account: AccessAccount): string[] {
   });
   lines.push(...keyLines);
 
-  const hasKeyRoles = keyLines.length > 0;
-  if (resolverRoot && !hasKeyRoles) {
-    lines.push("No key roles on this resolver yet; grant one before writing a record.");
-  }
   const hasAdmin = roleChips(account.resolverRoles, RESOLVER_ROLE_DEFS).some((chip) => chip.admin);
   if (!resolverRoot && hasAdmin) {
     lines.push("Admin roles can grant or revoke; they do not allow writing.");
