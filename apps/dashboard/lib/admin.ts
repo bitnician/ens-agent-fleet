@@ -292,7 +292,7 @@ export async function setAgentText(
   opts?: { registry?: Address },
 ): Promise<{ hash: Hash; key: string; value: string; name: string; resolver: Address }> {
   validateTextRecord(key, value);
-  const ensName = normalize(name);
+  const ensName = toTarget(normalize(name)).name;
   const registry = opts?.registry ?? company.registry;
   const { hash } = await sendAdmin(
     clients,
@@ -314,7 +314,7 @@ export async function setAgentSigner(
   address: Address | "",
   opts?: { registry?: Address; resolver?: Address },
 ): Promise<{ hash: Hash; value: string; name: string; resolver: Address }> {
-  const ensName = normalize(name);
+  const ensName = toTarget(normalize(name)).name;
   const own = await resolveOwn(clients, ensName);
   const resolver = opts?.resolver ?? own.resolver;
   let value = "";
