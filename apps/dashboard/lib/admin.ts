@@ -25,6 +25,8 @@ import { normalize } from "viem/ens";
 import {
   type AdminClients,
   assertDistinctResolvers,
+  attachSubregistry,
+  createAgent,
   type ContractCall,
   pinnedRead,
   send,
@@ -36,6 +38,8 @@ import { isRegistryRoot } from "@/lib/owner";
 import { getWalletClient, getWalletState, onSepolia } from "@/lib/wallet";
 import { readTarget, toTarget } from "@/lib/namespace";
 import { serializeDirectory } from "@/lib/directory";
+import { lastLabel } from "@/lib/namespace";
+import { deployments } from "@/lib/chain";
 
 export type { AdminClients };
 
@@ -437,4 +441,57 @@ async function listCompanyNames(clientPub: typeof publicClient): Promise<string[
   );
   const labels = (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   return [company.name, ...labels.map((l) => `${l}.${company.name}`)];
+}
+
+// --- Create a nested agent -------------------------------------------------------------------------
+
+/**
+ * `attachSubregistry(clients, { deployments, parentRegistry, label })` then `createAgent` with registry = child
+ * registry, companyName = parent name, label = nested label. `label` = nested agent label; `parentName` = parent
+ * agent name. Company must hold root on the parent registry AND on the fresh child registry (re-checked).
+ * Re-checks `assertDistinctResolvers`. Returns child registry + nested name + directory label `child.<parent>`.
+ * (Caller adds the label to agent-directory as a separate step.) NOT `grantRoles`.
+ */
+export async function createNestedAgent(
+  clients: AdminClients,
+  opts: { parentName: string; label: string; context: string; identity: Address; endpointKey: Address },
+): Promise<{ name: string; resolver: Address; childRegistry: Address; directoryLabel: string; hashes: Record<string, Hash> }> {
+  const parentName = normalize(opts.parentName);
+  const nestedLabel = opts.label;
+  if (!isSingleNormalizedLabel(nestedLabel)) throw new Error(`"${nestedLabel}" is not a normalized single label`);
+  const parentTarget = toTarget(parentName);
+  if (parentTarget.kind !== "agent") throw new Error("a nested agent must attach to a parent agent");
+  const parentEntry = await readTarget(clients.publicClient, parentTarget);
+  const parentRegistry = parentEntry.registry;
+  const parentLabel = lastLabel(parentTarget.label);
+
+  // Authority on the parent registry before attaching a subregistry.
+  await assertAdminAuthority(clients, { registry: parentRegistry });
+
+  const attached = await attachSubregistry(clients, { deployments, parentRegistry, label: parentLabel });
+  const childRegistry = attached.registry;
+
+  // Authority on the fresh child registry before creating the nested agent there.
+  await assertAdminAuthority(clients, { registry: childRegistry });
+
+  const created = await createAgent(clients, {
+    deployments,
+    registry: childRegistry,
+    companyName: parentName,
+    label: nestedLabel,
+    context: opts.context,
+    identity: opts.identity,
+    endpointKey: opts.endpointKey,
+  });
+
+  // Re-check label availability already happened in createAgent; re-run one-resolver-per-name invariant.
+  await recheckDistinctResolvers(clients);
+
+  return {
+    name: created.name,
+    resolver: created.resolver,
+    childRegistry,
+    directoryLabel: `${nestedLabel}.${parentTarget.label}`,
+    hashes: { ...attached.hashes, ...created.hashes },
+  };
 }
