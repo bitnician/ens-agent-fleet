@@ -9,6 +9,7 @@ import {
   RESOLVER_ROLES,
   TEXT_KEYS,
   textKeyResource,
+  userRegistryAbi,
 } from "@fleet/sdk";
 import type {
   Abi,
@@ -16,12 +17,14 @@ import type {
   ContractFunctionName,
   ContractFunctionReturnType,
   Hash,
+  PublicClient,
   WalletClient,
 } from "viem";
 import { encodeFunctionData, getAddress, zeroAddress } from "viem";
 import { normalize } from "viem/ens";
 import {
   type AdminClients,
+  assertDistinctResolvers,
   type ContractCall,
   pinnedRead,
   send,
@@ -379,4 +382,59 @@ export async function updateAgentDirectory(
     clients.publicClient.getEnsText({ name: opts.companyName, key: TEXT_KEYS.DIRECTORY, blockNumber }),
   );
   return { hash, labels, value: reread ?? "" };
+}
+
+// --- Create an agent -------------------------------------------------------------------------------
+
+/** Single normalized label (no dot, no comma, ENSIP-15). */
+export function isSingleNormalizedLabel(label: string): boolean {
+  if (!label || label.includes(".") || label.includes(",")) return false;
+  try {
+    return normalize(label) === label;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pre-check label availability in `registry`: the label must be a single normalized segment not already taken
+ * (no resolver/subregistry set on it). On-chain read; `createAgent` re-checks + simulates before any deploy.
+ */
+export async function checkLabelAvailable(
+  clientPub: PublicClient,
+  registry: Address,
+  label: string,
+): Promise<{ available: boolean; reason?: string }> {
+  if (!isSingleNormalizedLabel(label)) return { available: false, reason: `"${label}" is not a normalized single label` };
+  const [resolver, subregistry] = await Promise.all([
+    clientPub.readContract({ address: registry, abi: userRegistryAbi, functionName: "getResolver", args: [label] }),
+    clientPub.readContract({ address: registry, abi: userRegistryAbi, functionName: "getSubregistry", args: [label] }),
+  ]);
+  if (resolver !== zeroAddress || subregistry !== zeroAddress) return { available: false, reason: `"${label}" is already taken` };
+  return { available: true };
+}
+
+/**
+ * Re-run @fleet/sdk/admin `assertDistinctResolvers` across the company + every agent in `agent-directory`
+ * (nested included): no name shares a resolver, every name has its own. Returns names checked.
+ */
+export async function recheckDistinctResolvers(clients: AdminClients): Promise<{ names: string[] }> {
+  const names = await listCompanyNames(clients.publicClient);
+  const entries = await Promise.all(
+    names.map(async (name) => {
+      const entry = await readTarget(clients.publicClient, toTarget(name));
+      return { name, registry: entry.registry };
+    }),
+  );
+  await assertDistinctResolvers(clients.publicClient, entries.filter((e) => e.name.length > 0));
+  return { names };
+}
+
+/** Company name + every directory label expanded to a full name. */
+async function listCompanyNames(clientPub: typeof publicClient): Promise<string[]> {
+  const raw = await pinnedRead(clientPub, (blockNumber) =>
+    clientPub.getEnsText({ name: company.name, key: TEXT_KEYS.DIRECTORY, blockNumber }),
+  );
+  const labels = (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  return [company.name, ...labels.map((l) => `${l}.${company.name}`)];
 }

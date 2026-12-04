@@ -6,6 +6,7 @@ import { Activity } from "@/components/manage/activity";
 import { Overview } from "@/components/manage/overview";
 import { Permissions } from "@/components/manage/permissions";
 import { AgentDirectoryForm } from "@/components/manage/agent-directory-form";
+import { CreateAgentForm } from "@/components/manage/create-agent-form";
 import { RotateEndpointKey } from "@/components/manage/rotate-endpoint-key";
 import { SetTextForm } from "@/components/manage/set-text-form";
 import { useOverview } from "@/components/manage/use-overview";
@@ -65,6 +66,7 @@ export function ManageShell() {
         <SetTextForm disabled={!canAct} />
         <RotateEndpointKey disabled={!canAct} />
         <AgentDirectoryForm disabled={!canAct} />
+        <CreateAgentForm disabled={!canAct} />
       </section>
 
       <Activity />
