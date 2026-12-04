@@ -12,4 +12,3 @@ pnpm install
 pnpm test
 cd contracts && forge build
 ```
-
