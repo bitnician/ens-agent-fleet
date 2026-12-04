@@ -36,11 +36,27 @@ export type AgentRecord = {
 export type Company = { name: string; label: string; registry: Address; resolver?: Address };
 /** A replaced company and the agents it had, kept so their grants can still be found and revoked. */
 export type ArchivedProject = { company: Company; agents: Record<string, AgentRecord>; replacedAt: string };
+/**
+ * Criterion 9 demo, in its own `.eth` name: two agents on one shared resolver (the ENS App default) and two with their
+ * own resolvers. Kept apart from `company`/`agents` so the directory and the invariant never see the shared resolver.
+ */
+export type AttackDemo = {
+  company: Company;
+  shared: { resolver: Address; agents: Record<string, { name: string; endpointKey: Address }> };
+  isolated: { agents: Record<string, AgentRecord> };
+};
 export type Project = {
   company?: Company;
   agents?: Record<string, AgentRecord>;
   previous?: ArchivedProject[];
+  attackDemo?: AttackDemo;
 };
+
+/** Records the attack demo; refuses to replace one already recorded. */
+export function setAttackDemo(project: Project, demo: AttackDemo): Project {
+  if (project.attackDemo) throw new Error(`an attack demo is already recorded (${project.attackDemo.company.name})`);
+  return { ...project, attackDemo: demo };
+}
 
 /** Sets a new company with no agents; the old company and its agents move under `previous`, never dropped. */
 export function replaceCompany(project: Project, company: Company, now = new Date().toISOString()): Project {

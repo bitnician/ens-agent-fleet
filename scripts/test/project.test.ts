@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { activeChildren, directoryLabels, forkFileFor, type Project, replaceCompany } from "../lib/project.js";
+import {
+  type AttackDemo,
+  activeChildren,
+  directoryLabels,
+  forkFileFor,
+  type Project,
+  replaceCompany,
+  setAttackDemo,
+} from "../lib/project.js";
 
 const oldCompany = {
   name: "fleet.eth",
@@ -70,5 +78,29 @@ describe("forkFileFor", () => {
     expect(forkFileFor("http://127.0.0.1:8545", 101n, "/tmp")).not.toBe(a);
     expect(forkFileFor("http://127.0.0.1:8546", 100n, "/tmp")).not.toBe(a);
     expect(a).toMatch(/^\/tmp\/ens-agent-fleet-fork-sepolia-100-[0-9a-f]{12}\.json$/);
+  });
+});
+
+describe("setAttackDemo", () => {
+  const demo: AttackDemo = {
+    company: { name: "sharedfleet.eth", label: "sharedfleet", registry: "0x00000000000000000000000000000000000000f1" },
+    shared: {
+      resolver: "0x00000000000000000000000000000000000000f2",
+      agents: { "shared-a": { name: "shared-a.sharedfleet.eth", endpointKey: agent.endpointKey } },
+    },
+    isolated: { agents: { "iso-a": { ...agent, name: "iso-a.sharedfleet.eth" } } },
+  };
+
+  it("adds the demo and leaves the company, its agents and the directory untouched", () => {
+    const before: Project = { company: oldCompany, agents: { "agent-a": agent } };
+    const after = setAttackDemo(before, demo);
+    expect(after.attackDemo).toEqual(demo);
+    expect(after.company).toBe(before.company);
+    expect(after.agents).toBe(before.agents);
+    expect(directoryLabels(after.agents ?? {})).toEqual(["agent-a"]);
+  });
+
+  it("refuses to replace a recorded demo", () => {
+    expect(() => setAttackDemo({ attackDemo: demo }, demo)).toThrow(/already recorded \(sharedfleet.eth\)/);
   });
 });
