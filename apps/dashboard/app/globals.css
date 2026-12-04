@@ -72,3 +72,19 @@
     @apply font-sans;
   }
 }
+
+/* Verify: the trace rows arrive in rule order, once per result. */
+@keyframes trace-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+.trace-row {
+  animation: trace-in 260ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trace-row {
+    animation: none;
+  }
+}
