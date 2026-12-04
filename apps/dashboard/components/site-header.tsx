@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/logo";
+import { ConnectButton } from "@/components/wallet/connect-button";
 import { chain, publicClient } from "@/lib/chain";
 import { cn } from "@/lib/utils";
 
@@ -56,14 +57,17 @@ export function SiteHeader() {
             );
           })}
         </nav>
-        <p
-          className="ml-auto flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground"
-          title="Latest block, read from a public RPC every 12 s"
-        >
-          <span className={cn("size-2 rounded-full", block ? "bg-pass" : "bg-muted-foreground")} aria-hidden />
-          {chain.name}
-          <span className="font-mono font-normal tabular-nums">{block ? `#${block}` : "connecting"}</span>
-        </p>
+        <div className="ml-auto flex items-center gap-2">
+          <ConnectButton />
+          <p
+            className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground sm:flex"
+            title="Latest block, read from a public RPC every 12 s"
+          >
+            <span className={cn("size-2 rounded-full", block ? "bg-pass" : "bg-muted-foreground")} aria-hidden />
+            {chain.name}
+            <span className="font-mono font-normal tabular-nums">{block ? `#${block}` : "connecting"}</span>
+          </p>
+        </div>
       </div>
     </header>
   );
