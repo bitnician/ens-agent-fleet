@@ -5,6 +5,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { Hash } from "viem";
+import { addActivity } from "@/lib/activity";
 import {
   type AdminClients,
   adminClients,
@@ -25,11 +26,14 @@ export type AdminActionState = {
 /** What a run executes once clients are ready. It sends via `sendAdmin` or a @fleet/sdk/admin function. */
 export type AdminExecutor<T> = (clients: AdminClients) => Promise<T>;
 
+/** Session-activity labels recorded on success. */
+export type AdminActionMeta = { action?: string; name?: string };
+
 export function useAdminAction() {
   const [state, setState] = useState<AdminActionState>({ status: "idle" });
   const lastSent = useRef<Hash | undefined>(undefined);
 
-  const run = useCallback(async <T,>(executor: AdminExecutor<T>): Promise<T | undefined> => {
+  const run = useCallback(async <T,>(executor: AdminExecutor<T>, meta: AdminActionMeta = {}): Promise<T | undefined> => {
     setState({ status: "simulating" });
     lastSent.current = undefined;
     try {
@@ -45,6 +49,9 @@ export function useAdminAction() {
       const result = await executor(clients);
       const hash = extractHash(result) ?? lastSent.current;
       setState({ status: "success", hash });
+      if (hash && meta.action) {
+        addActivity({ hash, action: meta.action, name: meta.name, at: new Date().toISOString() });
+      }
       return result;
     } catch (error) {
       setState({ status: "error", error: humanError(error) });

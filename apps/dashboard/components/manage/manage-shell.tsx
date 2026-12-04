@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AddressLink } from "@/components/hex";
+import { Activity } from "@/components/manage/activity";
 import { Overview } from "@/components/manage/overview";
 import { Permissions } from "@/components/manage/permissions";
 import { useOverview } from "@/components/manage/use-overview";
@@ -47,6 +48,8 @@ export function ManageShell() {
       <Overview list={list} overview={overview} />
 
       <Permissions />
+
+      <Activity />
     </div>
   );
 }
