@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AddressLink } from "@/components/hex";
 import { Overview } from "@/components/manage/overview";
+import { Permissions } from "@/components/manage/permissions";
 import { useOverview } from "@/components/manage/use-overview";
 import { useOwnerState } from "@/components/manage/use-owner";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +45,8 @@ export function ManageShell() {
       )}
 
       <Overview list={list} overview={overview} />
+
+      <Permissions />
     </div>
   );
 }
