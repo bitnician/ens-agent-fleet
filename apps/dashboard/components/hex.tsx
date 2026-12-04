@@ -16,7 +16,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
       type="button"
       aria-label={done ? "Copied" : label}
       title={done ? "Copied" : label}
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
       onClick={() =>
         navigator.clipboard.writeText(value).then(() => {
           setDone(true);
@@ -31,13 +31,19 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
 
 function Hex({ value, href, full, className }: { value: string; href: string; full?: boolean; className?: string }) {
   return (
-    <span className={cn("inline-flex max-w-full items-center gap-0.5 font-mono text-[0.92em]", className)}>
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-0.5 rounded-full bg-muted py-0.5 pr-0.5 pl-2.5 font-mono text-[0.85em]",
+        full && "rounded-xl",
+        className,
+      )}
+    >
       <a
         href={href}
         target="_blank"
         rel="noreferrer"
         title={value}
-        className="group inline-flex min-w-0 items-center gap-1 rounded hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+        className="group inline-flex min-w-0 items-center gap-1 rounded-full hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
       >
         <span className={cn(full ? "break-all" : "truncate")}>{full ? value : shorten(value)}</span>
         <ExternalLink className="size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />
