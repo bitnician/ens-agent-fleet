@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { href: "/", label: "Verify" },
   { href: "/agents", label: "Agents" },
+  { href: "/manage", label: "Manage" },
   { href: "/attack", label: "Attack lab" },
   { href: "/namespace", label: "Namespace" },
 ];
