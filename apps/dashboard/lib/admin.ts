@@ -427,8 +427,9 @@ export async function checkLabelAvailable(
  * Re-run @fleet/sdk/admin `assertDistinctResolvers` across the company + every agent in `agent-directory`
  * (nested included): no name shares a resolver, every name has its own. Returns names checked.
  */
-export async function recheckDistinctResolvers(clients: AdminClients): Promise<{ names: string[] }> {
-  const names = await listCompanyNames(clients.publicClient);
+export async function recheckDistinctResolvers(clients: AdminClients, extraNames: readonly string[] = []): Promise<{ names: string[] }> {
+  const base = await listCompanyNames(clients.publicClient);
+  const names = [...base, ...extraNames.filter((n) => !base.includes(n))];
   const entries = await Promise.all(
     names.map(async (name) => {
       const entry = await readTarget(clients.publicClient, toTarget(name));
@@ -490,7 +491,7 @@ export async function createNestedAgent(
   });
 
   // Re-check label availability already happened in createAgent; re-run one-resolver-per-name invariant.
-  await recheckDistinctResolvers(clients);
+  await recheckDistinctResolvers(clients, [created.name]);
 
   return {
     name: created.name,

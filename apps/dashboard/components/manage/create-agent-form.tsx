@@ -57,7 +57,7 @@ export function CreateAgentForm({ disabled }: { disabled: boolean }) {
           endpointKey: endpointKey.trim() as Address,
         });
         // Never reuse a resolver: re-run the one-resolver-per-name invariant after creating.
-        await recheckDistinctResolvers(clients);
+        await recheckDistinctResolvers(clients, [result.name]);
         setCreated({ name: result.name, resolver: result.resolver });
         return result;
       },
