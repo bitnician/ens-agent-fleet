@@ -35,30 +35,30 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Dark only. Cool slate ground; green and red are reserved for verdicts. */
+/* Light only. Cool white canvas, one brand blue; green and red are reserved for verdicts. */
 :root {
-  --background: #0f131a;
-  --foreground: #dce3ec;
-  --card: #151b24;
-  --card-foreground: #dce3ec;
-  --popover: #151b24;
-  --popover-foreground: #dce3ec;
-  --primary: #9db8e0;
-  --primary-foreground: #0f131a;
-  --secondary: #1c2430;
-  --secondary-foreground: #dce3ec;
-  --muted: #1c2430;
-  --muted-foreground: #8592a6;
-  --accent: #1c2430;
-  --accent-foreground: #dce3ec;
-  --destructive: #f0564a;
-  --border: #263040;
-  --input: #2e3a4d;
-  --ring: #9db8e0;
-  --pass: #3dbe84;
-  --fail: #f0564a;
-  --radius: 0.375rem;
-  color-scheme: dark;
+  --background: #f7f8fb;
+  --foreground: #0e1425;
+  --card: #ffffff;
+  --card-foreground: #0e1425;
+  --popover: #ffffff;
+  --popover-foreground: #0e1425;
+  --primary: #2f5bff;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2ff;
+  --secondary-foreground: #1d3bb8;
+  --muted: #f1f3f8;
+  --muted-foreground: #667085;
+  --accent: #eef2ff;
+  --accent-foreground: #1d3bb8;
+  --destructive: #f04438;
+  --border: #e8ebf2;
+  --input: #dfe3ec;
+  --ring: #2f5bff;
+  --pass: #12b76a;
+  --fail: #f04438;
+  --radius: 0.75rem;
+  color-scheme: light;
 }
 
 @layer base {
@@ -71,6 +71,21 @@
   html {
     @apply font-sans;
   }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+}
+
+/* A page-level card: large radius, hairline edge, soft two-layer shadow. Inner rows use smaller radii. */
+@utility surface {
+  border-radius: 1.75rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 0.04),
+    0 8px 24px rgb(16 24 40 / 0.06);
 }
 
 /* Verify: the trace rows arrive in rule order, once per result. */
