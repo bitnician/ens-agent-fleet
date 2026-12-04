@@ -280,13 +280,11 @@ export async function setAgentText(
   validateTextRecord(key, value);
   const ensName = normalize(name);
   const registry = opts?.registry ?? company.registry;
-  await assertAdminAuthority(clients, { registry });
-  const { hash } = await send(clients, {
-    address: resolver,
-    abi: permissionedResolverAbi,
-    functionName: "setText",
-    args: [dnsEncode(ensName), key, value],
-  });
+  const { hash } = await sendAdmin(
+    clients,
+    { address: resolver, abi: permissionedResolverAbi, functionName: "setText", args: [dnsEncode(ensName), key, value] },
+    { registry },
+  );
   // The owner re-check ran before send; re-read after the receipt. `send` already pinned reads >= this block.
   const reread = await readTextPinned(clients.publicClient, ensName, key);
   return { hash, key, value: reread, name: ensName, resolver };
@@ -360,13 +358,11 @@ export async function rotateEndpointKey(
     args: [setter, newKey],
   });
 
-  await assertAdminAuthority(clients, { registry });
-  const { hash } = await send(clients, {
-    address: opts.resolver,
-    abi: permissionedResolverAbi,
-    functionName: "multicall",
-    args: [[revoke, grant]],
-  });
+  const { hash } = await sendAdmin(
+    clients,
+    { address: opts.resolver, abi: permissionedResolverAbi, functionName: "multicall", args: [[revoke, grant]] },
+    { registry },
+  );
   return { hash, resolver: opts.resolver, oldKey, newKey, key };
 }
 
@@ -516,13 +512,11 @@ export async function grantRecordRole(
   const key = assertTextKey(opts.key);
   const account = getAddress(opts.account);
   const setter = encodeFunctionData({ abi: permissionedResolverAbi, functionName: "setText", args: ["0x", key, ""] });
-  await assertAdminAuthority(clients, { registry: opts.registry ?? company.registry });
-  const { hash } = await send(clients, {
-    address: opts.resolver,
-    abi: permissionedResolverAbi,
-    functionName: "grantSetterRoles",
-    args: [setter, account],
-  });
+  const { hash } = await sendAdmin(
+    clients,
+    { address: opts.resolver, abi: permissionedResolverAbi, functionName: "grantSetterRoles", args: [setter, account] },
+    { registry: opts.registry ?? company.registry },
+  );
   return { hash, key, account };
 }
 
@@ -536,13 +530,11 @@ export async function revokeRecordRole(
 ): Promise<{ hash: Hash; key: string; account: Address }> {
   const key = assertTextKey(opts.key);
   const account = getAddress(opts.account);
-  await assertAdminAuthority(clients, { registry: opts.registry ?? company.registry });
-  const { hash } = await send(clients, {
-    address: opts.resolver,
-    abi: permissionedResolverAbi,
-    functionName: "revokeRoles",
-    args: [textKeyResource(key), RESOLVER_ROLES.SET_TEXT, account],
-  });
+  const { hash } = await sendAdmin(
+    clients,
+    { address: opts.resolver, abi: permissionedResolverAbi, functionName: "revokeRoles", args: [textKeyResource(key), RESOLVER_ROLES.SET_TEXT, account] },
+    { registry: opts.registry ?? company.registry },
+  );
   return { hash, key, account };
 }
 
