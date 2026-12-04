@@ -2,9 +2,10 @@
 // (decoded error shown), then sent with fixed gas so a reverted tx hash is on record.
 // Usage: pnpm -C scripts prove-endpoint-key --label agent-a --endpoint <url> --other agent-b [--revoked] [--rpc-url <url>]
 import { dnsEncode, permissionedResolverAbi, TEXT_KEYS } from "@fleet/sdk";
-import { type AdminClients, noteMined, pinnedRead, send, takeNonce } from "@fleet/sdk/admin";
-import { type Abi, BaseError, ContractFunctionRevertedError, formatEther, parseEther } from "viem";
+import { pinnedRead, send } from "@fleet/sdk/admin";
+import type { Abi } from "viem";
 import { connect, scriptArgs } from "./lib/clients.js";
+import { fundKey, sendForbidden } from "./lib/forbidden.js";
 import { agentAccount } from "./lib/keys.js";
 import { readProject } from "./lib/project.js";
 import { forbiddenWrites, type Write } from "./lib/proofs.js";
@@ -28,46 +29,9 @@ if (key.address !== agent.endpointKey)
   throw new Error(`${label}'s endpoint key in .env does not match the project file`);
 const asKey = clientsFor(key);
 
-const balance = await clients.publicClient.getBalance({ address: key.address });
-if (balance < parseEther("0.005")) {
-  const { account, chain } = clients.walletClient;
-  if (!account) throw new Error("deployer wallet has no account");
-  const hash = await clients.walletClient.sendTransaction({
-    account,
-    chain,
-    to: key.address,
-    value: parseEther("0.01"),
-  });
-  await clients.publicClient.waitForTransactionReceipt({ hash });
-  console.log(`funded ${key.address} with 0.01 ETH (had ${formatEther(balance)})\n  ${txLink(hash)}`);
-}
-
-/** Simulates (must revert), then sends with fixed gas and checks the receipt reverted. */
-async function forbidden(what: string, call: Write, errors = ["EACUnauthorizedAccountRoles"], c: AdminClients = asKey) {
-  const reason = await pinnedRead(c.publicClient, (blockNumber) =>
-    c.publicClient.simulateContract({ ...call, account: key, blockNumber }),
-  ).then(
-    () => undefined,
-    (e: unknown) => {
-      const revert = e instanceof BaseError ? e.walk((x) => x instanceof ContractFunctionRevertedError) : undefined;
-      return revert instanceof ContractFunctionRevertedError ? (revert.data?.errorName ?? revert.signature) : String(e);
-    },
-  );
-  if (!reason) throw new Error(`FAIL: ${what} would succeed`);
-  if (!errors.includes(reason)) throw new Error(`FAIL: ${what} reverted for another reason: ${reason}`);
-  const nonce = await takeNonce(c.publicClient, key.address);
-  const hash = await c.walletClient.writeContract({
-    ...call,
-    account: key,
-    chain: c.walletClient.chain,
-    gas: 300_000n,
-    nonce,
-  } as never);
-  const { status, blockNumber } = await c.publicClient.waitForTransactionReceipt({ hash });
-  noteMined(c.publicClient, key.address, nonce, blockNumber);
-  if (status !== "reverted") throw new Error(`FAIL: ${what} did not revert on chain`);
-  console.log(`reverted as expected: ${what}\n  ${reason}\n  ${txLink(hash)}`);
-}
+await fundKey(clients, key, txLink);
+const forbidden = (what: string, call: Write, errors?: string[]) =>
+  sendForbidden(asKey, key, what, call, txLink, errors);
 
 const setEndpoint: Write = {
   address: agent.resolver,
