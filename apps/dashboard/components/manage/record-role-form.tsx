@@ -110,10 +110,10 @@ export function RecordRoleForm({ disabled, defaultName }: { disabled: boolean; d
           ENSv2 version.
         </p>
         <fieldset className="flex gap-2" aria-label="Grant or revoke">
-          <Button type="button" variant={mode === "grant" ? "default" : "outline"} size="sm" aria-pressed={mode === "grant"} onClick={() => setMode("grant")}>
+          <Button type="button" variant={mode === "grant" ? "default" : "outline"} size="sm" aria-pressed={mode === "grant"} disabled={disabled} onClick={() => setMode("grant")}>
             Grant
           </Button>
-          <Button type="button" variant={mode === "revoke" ? "destructive" : "outline"} size="sm" aria-pressed={mode === "revoke"} onClick={() => setMode("revoke")}>
+          <Button type="button" variant={mode === "revoke" ? "destructive" : "outline"} size="sm" aria-pressed={mode === "revoke"} disabled={disabled} onClick={() => setMode("revoke")}>
             Revoke
           </Button>
         </fieldset>
