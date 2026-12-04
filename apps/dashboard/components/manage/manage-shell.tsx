@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { AddressLink } from "@/components/hex";
+import { useOwnerState } from "@/components/manage/use-owner";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { ConnectButton } from "@/components/wallet/connect-button";
 import { chain, companyName } from "@/lib/chain";
+import type { OwnerState } from "@/lib/owner";
 import { onSepolia, useWallet, type WalletState } from "@/lib/wallet";
 
 /** The owner console shell: wallet state first, then the read-only namespace views. */
 export function ManageShell() {
   const wallet = useWallet();
+  const account = wallet.status === "connected" ? wallet.address : undefined;
+  const owner = useOwnerState(account);
   const disconnected =
     wallet.status === "detecting" ||
     wallet.status === "disconnected" ||
@@ -26,13 +31,19 @@ export function ManageShell() {
         </p>
       </section>
 
-      <ConnectBar wallet={wallet} />
+      <ConnectBar wallet={wallet} owner={owner} />
       {disconnected && <NoWallet wallet={wallet} />}
+      {owner.status === "view-only" && <ViewOnly />}
+      {owner.status === "error" && (
+        <p className="rounded-2xl bg-fail/10 px-5 py-4 font-medium text-[#b42318]" role="alert">
+          Could not check the company registry: {owner.message}
+        </p>
+      )}
     </div>
   );
 }
 
-function ConnectBar({ wallet }: { wallet: WalletState }) {
+function ConnectBar({ wallet, owner }: { wallet: WalletState; owner: OwnerState }) {
   const connected = wallet.status === "connected";
   return (
     <section className="surface grid gap-6 p-6 sm:grid-cols-3 sm:p-8" aria-label="Wallet, network and authority">
@@ -55,11 +66,53 @@ function ConnectBar({ wallet }: { wallet: WalletState }) {
       </div>
       <div>
         <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Authority</p>
-        <p className="mt-2 text-sm font-semibold text-muted-foreground">Connect to check</p>
+        <Authority owner={owner} />
       </div>
       <div className="sm:col-span-3">
         <ConnectButton />
       </div>
+    </section>
+  );
+}
+
+function Authority({ owner }: { owner: OwnerState }) {
+  if (owner.status === "checking") {
+    return <p className="mt-2 text-sm font-semibold text-muted-foreground">Checking the company registry…</p>;
+  }
+  if (owner.status === "owner") {
+    return (
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <Badge>Owner</Badge>
+        <span className="text-xs font-medium text-muted-foreground">Company root role</span>
+      </p>
+    );
+  }
+  if (owner.status === "view-only") {
+    return (
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <Badge variant="secondary">View only</Badge>
+        <span className="text-xs font-medium text-muted-foreground">No company root role</span>
+      </p>
+    );
+  }
+  if (owner.status === "error") {
+    return (
+      <p className="mt-2 text-sm font-semibold text-destructive" title={owner.message}>
+        Could not check
+      </p>
+    );
+  }
+  return <p className="mt-2 text-sm font-semibold text-muted-foreground">Connect to check</p>;
+}
+
+function ViewOnly() {
+  return (
+    <section className="surface p-6 sm:p-8">
+      <h2 className="text-xl font-extrabold tracking-tight">View only</h2>
+      <p className="mt-3 max-w-2xl text-muted-foreground">
+        This wallet does not hold the company root role on the registry. You can inspect the namespace, but actions stay
+        disabled. Authority is the on-chain role, not the address recorded in the deployments file.
+      </p>
     </section>
   );
 }
