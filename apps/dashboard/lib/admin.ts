@@ -176,50 +176,55 @@ function hasCode(e: unknown, code: number): boolean {
   return false;
 }
 
-/** Every readable field across the cause chain, joined; plus a JSON fallback. Never throws. */
+/** Every readable field across the cause chain + nested objects, joined; plus a safe fallback. Never throws. */
 function rawErrorText(e: unknown): string {
   const parts: string[] = [];
   const seen = new Set<unknown>();
-  let current: unknown = e;
-  for (let depth = 0; depth < 12 && current; depth++) {
-    if (seen.has(current)) break;
-    seen.add(current);
-    if (typeof current === "string") {
-      parts.push(current);
-    } else if (current instanceof Error) {
-      parts.push(current.name, current.message);
-      const extra = current as unknown as Record<string, unknown>;
-      pushFields(parts, extra);
-    } else if (typeof current === "object") {
-      pushFields(parts, current as Record<string, unknown>);
-    }
-    current = (current as { cause?: unknown } | null)?.cause;
-  }
+  collect(e, parts, seen, 0);
   const joined = parts.filter(Boolean).join("\n");
   if (joined) return joined;
   try {
-    return JSON.stringify(e);
+    const s = JSON.stringify(e);
+    return s ?? String(e);
   } catch {
     return String(e);
   }
 }
 
-const TEXT_FIELDS = ["shortMessage", "details", "raw", "data", "reason", "code", "name", "message"] as const;
+const TEXT_FIELDS = [
+  "name",
+  "message",
+  "shortMessage",
+  "details",
+  "reason",
+  "raw",
+  "data",
+  "errorName",
+  "code",
+  "metaMessages",
+] as const;
 
-function pushFields(parts: string[], obj: Record<string, unknown>): void {
-  for (const field of TEXT_FIELDS) {
-    const value = obj[field];
-    if (typeof value === "string" || typeof value === "number") parts.push(String(value));
-    else if (value && typeof value === "object") {
-      try {
-        parts.push(JSON.stringify(value));
-      } catch {
-        /* ignore */
-      }
-    }
+function collect(value: unknown, parts: string[], seen: Set<unknown>, depth: number): void {
+  if (depth > 12 || value === null || value === undefined) return;
+  if (typeof value === "string") {
+    parts.push(value);
+    return;
   }
-  const meta = obj.metaMessages;
-  if (Array.isArray(meta)) parts.push(meta.filter((m): m is string => typeof m === "string").join("\n"));
+  if (typeof value === "number" || typeof value === "bigint" || typeof value === "boolean") {
+    parts.push(String(value));
+    return;
+  }
+  if (typeof value !== "object" || seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (const item of value) collect(item, parts, seen, depth + 1);
+    return;
+  }
+  const obj = value as Record<string, unknown>;
+  for (const field of TEXT_FIELDS) {
+    if (field in obj) collect(obj[field], parts, seen, depth + 1);
+  }
+  if ("cause" in obj) collect(obj.cause, parts, seen, depth + 1);
 }
 
 // --- Set a text record -----------------------------------------------------------------------------

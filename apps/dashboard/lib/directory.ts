@@ -29,7 +29,7 @@ export function isValidDirectoryLabel(label: string): boolean {
  * Delegates to `encodeDirectory`. Returns the comma-separated value to store.
  */
 export function serializeDirectory(labels: readonly string[]): string {
-  return encodeDirectory(labels.map((l) => l.trim()).filter((l) => l.length > 0));
+  return encodeDirectory(labels.map((l) => l.trim()));
 }
 
 /** Add `label` if absent (validated), returning a new list. */
